@@ -1,6 +1,8 @@
 # PropPulse CI (SPEC §11/§12).
-# - python:       pinned dev environment on Python 3.12 + strict pip-audit
-#                 gate + the full test suite
+# Use Node 24-native GitHub actions so the runner no longer emits Node 20
+# deprecation warnings (checkout/setup-node/setup-python/upload-artifact).
+# - python:       strict pip-audit + full tests on Python 3.12 (Docker/test
+#                 baseline) and 3.14.5 (the configured Render runtime)
 # - frontend:     install + npm audit gate + ESLint + production build of the
 #                 Vite app
 # - docker:       static validation of the compose files — base alone and
@@ -18,13 +20,20 @@ on:
 jobs:
   python:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.14.5"]
     steps:
-      - uses: actions/checkout@v4
+      - name: Set stable default branch for checkout
+        working-directory: ${{ github.workspace }}
+        run: git config --global init.defaultBranch main
+      - uses: actions/checkout@v7
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
           cache: pip
 
       - name: Install dependencies
@@ -32,23 +41,18 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      # Strict dependency audit: the build fails on any known fixable CVE.
-      # The single accepted exception is cryptography 49.0.0 (CVE-2026-69247 /
-      # PYSEC-2026-3552): the only fix (50.0.0) violates mlflow 3.15.1's
-      # cryptography<50 pin and the vulnerable API is never called here —
-      # see reports/SECURITY.md §1.1. Remove the ignore once mlflow permits
-      # cryptography>=50. The slim backend requirements carry no accepted
-      # findings, so they are audited without any ignore.
+      # Dependency security is a hard gate. No historical exception is carried
+      # into the upgraded stack; the current resolver/audit result is the truth.
       - name: Audit Python dependencies
         run: |
           pip install pip-audit
-          pip-audit --strict --ignore-vuln PYSEC-2026-3552 -r requirements.txt
+          pip-audit --strict -r requirements.txt
           pip-audit --strict -r backend/requirements.txt
 
       # pytest.ini sets pythonpath=.; testpaths = tests backend/tests.
       # Integration tests use the committed processed data + champion artifacts.
       - name: Run tests
-        run: python -m pytest tests backend/tests -q
+        run: python -m pytest tests backend/tests -q -W error
 
   frontend:
     runs-on: ubuntu-latest
@@ -56,12 +60,16 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - name: Set stable default branch for checkout
+        working-directory: ${{ github.workspace }}
+        run: git config --global init.defaultBranch main
+      - uses: actions/checkout@v7
 
       - name: Set up Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
+          package-manager-cache: false
 
       # Same pattern as docker/frontend.Dockerfile: npm ci when the lock file
       # is committed (reproducible), npm install while it is absent.
@@ -85,7 +93,10 @@ jobs:
   docker:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Set stable default branch for checkout
+        working-directory: ${{ github.workspace }}
+        run: git config --global init.defaultBranch main
+      - uses: actions/checkout@v7
 
       # compose reads env_file .env; derive it from the committed example so
       # validation works on a fresh checkout (no secrets involved).
@@ -111,7 +122,10 @@ jobs:
   docker-build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Set stable default branch for checkout
+        working-directory: ${{ github.workspace }}
+        run: git config --global init.defaultBranch main
+      - uses: actions/checkout@v7
 
       # Same build commands as docker/README.md; context is the repo root so
       # ml/, backend/, models/ and the required data files are included.
@@ -121,26 +135,248 @@ jobs:
       - name: Build frontend image
         run: docker build -f docker/frontend.Dockerfile -t proppulse-frontend:ci .
 
-      - name: Start backend container
-        run: docker run -d --name proppulse-backend-ci -p 8000:8000 proppulse-backend:ci
+      - name: Start backend container (Render free-tier memory limit)
+        run: docker run -d --memory=512m --memory-swap=512m --name proppulse-backend-ci -p 8000:8000 proppulse-backend:ci
 
-      # /health only answers once uvicorn is up and the model artifacts are
-      # loaded; poll (2s interval, 60 tries) instead of a fixed sleep so the
-      # gate is as fast as the warm-up allows but bounded at ~120s.
-      - name: Smoke-test backend health
+      # /ready is the deployment readiness gate: it returns 200 only after
+      # required champion artifacts are loaded. Poll it with the same bounded
+      # 120s warm-up budget; /health remains the liveness smoke above it.
+      - name: Smoke-test backend health and readiness
         run: |
           for i in $(seq 1 60); do
-            status=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/health || true)
-            if [ "$status" = "200" ]; then
-              echo "backend healthy after $((i * 2))s"
+            health=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/health || true)
+            ready=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/ready || true)
+            if [ "$health" = "200" ] && [ "$ready" = "200" ]; then
+              echo "backend healthy and ready after $((i * 2))s"
               exit 0
             fi
             sleep 2
           done
-          echo "backend did not return 200 from /health within 120s — container logs:"
+          echo "backend did not become healthy+ready within 120s — container logs:"
           docker logs proppulse-backend-ci
           exit 1
+
+      # Regression for the production outage: the API and one real training
+      # job must coexist under Render's 512 MiB cgroup without the API being OOM-killed.
+      - name: Smoke-test bounded training under 512 MiB
+        run: |
+          python - <<'PY'
+          import json
+          import time
+          import urllib.error
+          import urllib.request
+
+          base = "http://127.0.0.1:8000"
+
+          def request(path, method="GET", payload=None):
+              data = None if payload is None else json.dumps(payload).encode()
+              headers = {} if data is None else {"Content-Type": "application/json"}
+              req = urllib.request.Request(base + path, data=data, headers=headers, method=method)
+              with urllib.request.urlopen(req, timeout=15) as response:
+                  return response.status, json.loads(response.read())
+
+          code, accepted = request(
+              "/workflow/datasets/ames/jobs",
+              "POST",
+              {"objective": "regression", "candidates": ["linear"]},
+          )
+          assert code == 202, (code, accepted)
+          job_id = accepted["job_id"]
+          deadline = time.monotonic() + 120
+          terminal = None
+          while time.monotonic() < deadline:
+              _, health = request("/health")
+              assert health.get("status") == "ok", health
+              _, status = request(f"/workflow/jobs/{job_id}")
+              if status.get("status") in {"done", "failed"}:
+                  terminal = status
+                  break
+              time.sleep(2)
+          assert terminal is not None, f"training timed out: {job_id}"
+          assert terminal["status"] == "done", terminal
+          _, final_health = request("/health")
+          assert final_health.get("status") == "ok", final_health
+          print(f"bounded training succeeded: {job_id}; API remained healthy")
+          PY
+
+      - name: Dump backend logs after smoke failure
+        if: failure()
+        run: docker logs proppulse-backend-ci || true
 
       - name: Remove backend container
         if: always()
         run: docker rm -f proppulse-backend-ci
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set stable default branch for checkout
+        working-directory: ${{ github.workspace }}
+        run: git config --global init.defaultBranch main
+      - uses: actions/checkout@v7
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm install
+
+      - name: Install E2E dependencies and Chromium
+        working-directory: e2e
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+
+      - name: Start backend
+        env:
+          CORS_ORIGINS: http://localhost:5300
+        run: |
+          python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8200 > /tmp/proppulse-backend.log 2>&1 &
+          echo $! > /tmp/proppulse-backend.pid
+          for i in $(seq 1 90); do
+            if curl -fsS http://localhost:8200/ready >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/proppulse-backend.log
+          exit 1
+
+      - name: Start frontend
+        working-directory: frontend
+        env:
+          VITE_API_URL: http://localhost:8200
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 5300 --strictPort > /tmp/proppulse-frontend.log 2>&1 &
+          echo $! > /tmp/proppulse-frontend.pid
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:5300/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/proppulse-frontend.log
+          exit 1
+
+      - name: Run browser E2E suite
+        working-directory: e2e
+        run: npm test
+        env:
+          CI: true
+
+      - name: Upload browser artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: proppulse-e2e-${{ github.sha }}
+          path: |
+            e2e/test-results/
+            e2e/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Dump E2E service logs
+        if: failure()
+        run: |
+          cat /tmp/proppulse-backend.log || true
+          cat /tmp/proppulse-frontend.log || true
+
+      - name: Stop E2E services
+        if: always()
+        run: |
+          kill $(cat /tmp/proppulse-frontend.pid) 2>/dev/null || true
+          kill $(cat /tmp/proppulse-backend.pid) 2>/dev/null || true
+  # One generated source of release evidence. This job never hides an upstream
+  # failure: it writes the statuses even when a gate failed, uploads the report,
+  # then returns failure so a release cannot accidentally be marked green.
+  verification:
+    if: ${{ always() }}
+    needs: [python, frontend, docker, docker-build, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set stable default branch for checkout
+        working-directory: ${{ github.workspace }}
+        run: git config --global init.defaultBranch main
+      - uses: actions/checkout@v7
+
+      - name: Generate verification report
+        env:
+          PYTHON_RESULT: ${{ needs.python.result }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+          DOCKER_RESULT: ${{ needs.docker.result }}
+          DOCKER_BUILD_RESULT: ${{ needs['docker-build'].result }}
+          E2E_RESULT: ${{ needs.e2e.result }}
+          COMMIT_SHA: ${{ github.sha }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          mkdir -p reports/verification
+          cat > reports/verification/latest.md <<EOF
+          # PropPulse CI verification
+
+          - Commit: \`$COMMIT_SHA\`
+          - Ref: \`$REF_NAME\`
+          - Run: [$RUN_ID]($RUN_URL)
+
+          | Gate | Result |
+          |---|---|
+          | Python tests + dependency audit | $PYTHON_RESULT |
+          | Frontend audit + lint + build | $FRONTEND_RESULT |
+          | Compose validation | $DOCKER_RESULT |
+          | Docker build + health/readiness smoke | $DOCKER_BUILD_RESULT |
+          | Browser E2E | $E2E_RESULT |
+
+          ## Release gate
+
+          The exact commit is release-verifiable only when every required upstream
+          gate is \`success\`. Historical audit/report counts are not substituted.
+          EOF
+          cat > reports/verification/latest.json <<EOF
+          {
+            "commit": "$COMMIT_SHA",
+            "ref": "$REF_NAME",
+            "run_id": "$RUN_ID",
+            "run_url": "$RUN_URL",
+            "gates": {
+              "python": "$PYTHON_RESULT",
+              "frontend": "$FRONTEND_RESULT",
+              "docker": "$DOCKER_RESULT",
+              "docker-build": "$DOCKER_BUILD_RESULT",
+              "e2e": "$E2E_RESULT"
+            }
+          }
+          EOF
+          cat reports/verification/latest.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload verification report
+        uses: actions/upload-artifact@v7
+        with:
+          name: proppulse-verification-${{ github.sha }}
+          path: reports/verification/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Enforce release gate
+        env:
+          PYTHON_RESULT: ${{ needs.python.result }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+          DOCKER_RESULT: ${{ needs.docker.result }}
+          DOCKER_BUILD_RESULT: ${{ needs.docker-build.result }}
+          E2E_RESULT: ${{ needs.e2e.result }}
+        run: |
+          test "$PYTHON_RESULT" = success
+          test "$FRONTEND_RESULT" = success
+          test "$DOCKER_RESULT" = success
+          test "$DOCKER_BUILD_RESULT" = success

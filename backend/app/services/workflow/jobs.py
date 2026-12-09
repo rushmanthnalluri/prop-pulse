@@ -11,11 +11,10 @@ status-file protocol):
 - **Poll** — job truth is the subprocess-written
   ``models/workflow/<dataset_id>/jobs/<job_id>/status.json``; the API writes
   the initial ``queued`` file before spawning so polling works immediately.
-- **One job at a time** (§4.8) — a module-level in-memory guard plus a
-  startup orphan sweep (any ``queued``/``preparing``/``running`` status file
-  found on first use is marked ``failed`` — "server restarted", §3.9). The
-  POST handler also scans the on-disk statuses, so a job orphaned by an
-  un-swept crash still blocks correctly with 409 naming the running job.
+- **One operation at a time** (§4.8) — a filesystem admission lock shared by all
+  API processes serializes training and preprocessing. The trainer owns the lock
+  for the full fit; stale preparation fingerprints are rejected before fitting
+  and again at evaluation/prediction boundaries.
 - **Status normalization** — the on-disk protocol spells the terminal success
   state ``complete``; the §3.9 API shape spells it ``done``. The service maps
   ``complete`` -> ``done`` at the HTTP boundary.
@@ -40,16 +39,22 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from filelock import FileLock, Timeout
 from fastapi import HTTPException
 
 from ml.paths import REPO_ROOT
+from ml.workflow.admission import (
+    JOB_SUBMISSION_LOCK_NAME,
+    TrainingAdmissionLock,
+    read_training_owner,
+)
 from ml.workflow.datasets import (
-    WORKFLOW_MODELS_ROOT,
     UnknownDataset,
     get_record,
     sandbox_dir,
 )
 from ml.workflow.prepare import preview_report
+from ml.workflow import datasets as wf_datasets
 
 from backend.app.services.workflow.datasets import (
     ACTIVE_JOB_STATES,
@@ -63,6 +68,11 @@ logger = logging.getLogger(__name__)
 
 #: Job id scheme (§3.9): ``job_`` + uuid8 — mirrors the dataset uuid8 scheme.
 _JOB_ID_RE = re.compile(r"^job_[0-9a-f]{8}$")
+
+# One running job plus one waiting job bounds resident trainer subprocesses on
+# small deployments. Additional work returns 409 instead of spawning more Python
+# children that would each load the ML stack while waiting for the shared lock.
+MAX_OUTSTANDING_WORKFLOW_JOBS = 2
 
 #: §3.9 selection blocks per objective (best flag + comparison-table note).
 _SELECTION_BLOCKS: dict[str, dict[str, Any]] = {
@@ -84,10 +94,9 @@ _SELECTION_BLOCKS: dict[str, dict[str, Any]] = {
     },
 }
 
-_JOB_LOCK = threading.Lock()
-#: ``(dataset_id, job_id)`` of the job this process spawned and considers active.
-_running_job: tuple[str, str] | None = None
-_orphan_sweep_done = False
+# Cross-process training/preprocessing admission is authoritative in
+# TrainingAdmissionLock. No process-local admission mutex is used as the
+# concurrency authority.
 
 
 # ---------------------------------------------------------------------------
@@ -131,6 +140,37 @@ def _write_status_file(job_dir: Path, payload: dict[str, Any]) -> None:
 
 def _active_status(payload: dict[str, Any] | None) -> bool:
     return payload is not None and str(payload.get("status")) in ACTIVE_JOB_STATES
+
+
+def _active_workflow_jobs() -> list[dict[str, Any]]:
+    """Return every queued/running job across datasets (training is globally serialized)."""
+    root = wf_datasets.WORKFLOW_MODELS_ROOT
+    if not root.exists():
+        return []
+    active: list[dict[str, Any]] = []
+    for status_file in root.glob("*/jobs/*/status.json"):
+        payload = _read_status_file(status_file)
+        if _active_status(payload):
+            active.append(payload)
+    return active
+
+
+def _owner_job_status(owner: dict[str, Any]) -> str | None:
+    """Find the status of the job that currently owns the shared admission lock."""
+    root = wf_datasets.WORKFLOW_MODELS_ROOT
+    job_id = owner.get("job_id")
+    dataset_id = owner.get("dataset_id")
+    if not root.exists() or not isinstance(job_id, str) or not isinstance(dataset_id, str):
+        return None
+    for status_file in root.glob("*/jobs/*/status.json"):
+        payload = _read_status_file(status_file)
+        if (
+            payload is not None
+            and payload.get("job_id") == job_id
+            and payload.get("dataset_id") == dataset_id
+        ):
+            return str(payload.get("status") or "")
+    return None
 
 
 def _jsonable(value: Any) -> Any:
@@ -183,6 +223,17 @@ def spawn_training_job(
         )
     finally:
         log_file.close()  # the child holds its own handle from here on
+
+    # Keep the Popen object alive until the child exits and reap it in the
+    # background. The trainer owns the status-file protocol, but discarding
+    # Popen immediately lets __del__ emit ResourceWarning while a valid job is
+    # still training (and can leave a child unreaped in short-lived callers).
+    threading.Thread(
+        target=process.wait,
+        name=f"workflow-reap-{job_id}",
+        daemon=True,
+    ).start()
+
     logger.info(
         "spawned training job %s (dataset=%s objective=%s candidates=%s pid=%s)",
         job_id, dataset_id, objective, candidates, process.pid,
@@ -191,20 +242,17 @@ def spawn_training_job(
 
 
 def sweep_orphaned_jobs() -> int:
-    """Mark every active status file ``failed`` ("server restarted", §3.9/§4.8).
-
-    Runs once per process (first job-service construction); returns the number
-    of status files flipped.
-    """
-    global _orphan_sweep_done
-    with _JOB_LOCK:
-        if _orphan_sweep_done:
-            return 0
-        _orphan_sweep_done = True
+    """Mark active status files failed only when no operation owns the lock."""
+    guard = TrainingAdmissionLock(
+        dataset_id="*", job_id=None, operation="orphan-sweep"
+    )
+    if not guard.acquire():
+        return 0
+    try:
         flipped = 0
-        if not WORKFLOW_MODELS_ROOT.exists():
+        if not wf_datasets.WORKFLOW_MODELS_ROOT.exists():
             return 0
-        for status_file in WORKFLOW_MODELS_ROOT.glob("*/jobs/*/status.json"):
+        for status_file in wf_datasets.WORKFLOW_MODELS_ROOT.glob("*/jobs/*/status.json"):
             payload = _read_status_file(status_file)
             if not _active_status(payload):
                 continue
@@ -219,6 +267,9 @@ def sweep_orphaned_jobs() -> int:
         if flipped:
             logger.info("orphan sweep marked %d stale job(s) failed", flipped)
         return flipped
+    finally:
+        guard.release()
+
 
 
 # ---------------------------------------------------------------------------
@@ -226,36 +277,29 @@ def sweep_orphaned_jobs() -> int:
 # ---------------------------------------------------------------------------
 
 class WorkflowJobService:
-    """Stateless-per-request job facade (§5.3); the guard/sweep are module state."""
+    """Stateless job facade; admission is cross-process and filesystem-backed."""
 
     def __init__(self) -> None:
-        sweep_orphaned_jobs()
+        pass
 
     # -- create (§3.9) --------------------------------------------------------
 
     def create_job(
         self, dataset_id: str, objective: str, candidates: list[str]
     ) -> dict[str, Any]:
-        """Validate, persist a ``queued`` status file, spawn the subprocess -> 202 payload.
+        """Validate, reserve a bounded queue slot, persist status, and spawn the trainer.
 
-        Raises:
-            HTTPException: 404 unknown dataset; 400 row window; 422 unknown
-                candidates (message lists the valid set); 409 a job is already
-                active server-wide (message names the running job).
+        A separate cross-process submission lock makes the queue-size check
+        atomic. The shared training lock is probed before reading preparation
+        state so uploads/re-preparation are not read while being rewritten.
+        The trainer itself owns the shared lock for the heavy fit.
         """
-        global _running_job
         try:
             record = get_record(dataset_id)
         except UnknownDataset as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
-        can_train, reason = WorkflowDatasetService._train_window(record)
-        if not can_train:
-            raise HTTPException(status_code=400, detail=reason)
-
-        # Lazy: ml.workflow.train imports xgboost at module level — keep it
-        # out of the API process until a job is actually created.
-        from ml.workflow.train import OBJECTIVE_CANDIDATES  # noqa: PLC0415
+        from ml.workflow.candidates import OBJECTIVE_CANDIDATES  # noqa: PLC0415
 
         valid = OBJECTIVE_CANDIDATES[objective]
         unknown = [c for c in candidates if c not in valid]
@@ -267,27 +311,97 @@ class WorkflowJobService:
                     f"valid candidates: {list(valid)}"
                 ),
             )
-        # De-duplicate while preserving order (repeated names would double the cost).
         candidates = list(dict.fromkeys(candidates))
 
-        with _JOB_LOCK:
-            running = self._active_job_locked()
-            if running is not None:
-                run_dataset, run_job = running
+        job_id = "job_" + uuid.uuid4().hex[:8]
+        job_dir = _jobs_dir(dataset_id) / job_id
+
+        queue_root = wf_datasets.WORKFLOW_MODELS_ROOT
+        queue_root.mkdir(parents=True, exist_ok=True)
+        submission_lock = FileLock(str(queue_root / JOB_SUBMISSION_LOCK_NAME))
+        try:
+            submission_lock.acquire(timeout=0)
+        except Timeout as exc:
+            raise HTTPException(
+                status_code=409,
+                detail="another workflow job is being submitted; retry shortly",
+            ) from exc
+
+        reservation: TrainingAdmissionLock | None = None
+        reservation_acquired = False
+        try:
+            # Re-read under the submission lock: a concurrent delete may have
+            # completed after the optimistic lookup above but before admission.
+            try:
+                record = get_record(dataset_id)
+            except UnknownDataset as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+            active_jobs = _active_workflow_jobs()
+            if len(active_jobs) >= MAX_OUTSTANDING_WORKFLOW_JOBS:
+                active_ids = [
+                    str(job.get("job_id") or "unknown") for job in active_jobs
+                ]
                 raise HTTPException(
                     status_code=409,
                     detail=(
-                        f"job {run_job} (dataset {run_dataset}) is already running — "
-                        "one training job at a time server-wide"
+                        "workflow training queue is full "
+                        f"({len(active_jobs)}/{MAX_OUTSTANDING_WORKFLOW_JOBS} "
+                        f"queued or running jobs; active jobs: {active_ids})"
                     ),
                 )
 
-            job_id = "job_" + uuid.uuid4().hex[:8]
-            job_dir = _jobs_dir(dataset_id) / job_id
+            # Reserve the shared lock while reading preparation state and
+            # writing the queued status when it is free. If a trainer already
+            # owns it, one waiting job is permitted by the bounded queue. A
+            # preprocess/orphan-sweep owner is never treated as a training queue.
+            reservation = TrainingAdmissionLock(
+                dataset_id=dataset_id,
+                job_id=job_id,
+                operation="job-submission",
+            )
+            reservation_acquired = reservation.acquire()
+            if not reservation_acquired:
+                owner = read_training_owner()
+                if owner is None or owner.get("job_id") is None:
+                    operation = (
+                        str(owner.get("operation") or "unknown")
+                        if owner is not None
+                        else "unknown"
+                    )
+                    raise HTTPException(
+                        status_code=409,
+                        detail=(
+                            "cannot submit training while workflow operation "
+                            f"{operation!r} is active; retry when it finishes"
+                        ),
+                    )
+                owner_status = _owner_job_status(owner)
+                # Queue behind a job only after preparation has finished. A
+                # queued/preparing owner can still be writing split artifacts,
+                # which _train_window and preview_report must not read concurrently.
+                if owner_status not in {"running", "done", "complete", "failed"}:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=(
+                            "the current training job is still queued or preparing; "
+                            "retry after it enters the running phase"
+                        ),
+                    )
+
+            # Check row-window eligibility only after admission confirms that
+            # preparation is not rewriting the persisted split artifacts.
+            can_train, reason = WorkflowDatasetService._train_window(record)
+            if not can_train:
+                raise HTTPException(status_code=400, detail=reason)
+
+            report = preview_report(dataset_id)
+            prepare_fingerprint = report.fingerprint if report is not None else None
             status_payload: dict[str, Any] = {
                 "job_id": job_id,
                 "dataset_id": dataset_id,
                 "objective": objective,
+                "prepare_fingerprint": prepare_fingerprint,
                 "status": "queued",
                 "progress": {
                     "done": 0,
@@ -301,12 +415,20 @@ class WorkflowJobService:
                 "finished_at": None,
             }
             _write_status_file(job_dir, status_payload)
+
+            # The child must be able to acquire the workflow lock. Releasing
+            # after persisting status makes concurrent submission visible
+            # before another request can reserve a queue slot.
+            if reservation_acquired:
+                reservation.release()
+                reservation_acquired = False
+
             try:
-                spawn_training_job(dataset_id, job_id, objective, candidates, job_dir)
+                spawn_training_job(
+                    dataset_id, job_id, objective, candidates, job_dir
+                )
             except OSError as exc:
                 status_payload["status"] = "failed"
-                # AUD: no {exc} in client-visible strings — OSError text can
-                # embed absolute interpreter paths; the class name is enough.
                 status_payload["error"] = (
                     f"could not spawn the training subprocess ({exc.__class__.__name__})"
                 )
@@ -316,35 +438,24 @@ class WorkflowJobService:
                     status_code=503,
                     detail=f"could not spawn the training subprocess ({exc.__class__.__name__})",
                 ) from exc
-            _running_job = (dataset_id, job_id)
 
-        return {
-            "job_id": job_id,
-            "status": "queued",
-            "links": {"status": f"/workflow/jobs/{job_id}"},
-        }
-
-    def _active_job_locked(self) -> tuple[str, str] | None:
-        """The currently active job ``(dataset_id, job_id)`` or None (caller holds the lock).
-
-        Consults the in-memory guard first, then falls back to an on-disk scan
-        (covers jobs whose in-memory entry was lost); clears the guard when the
-        recorded job reached a terminal state.
-        """
-        global _running_job
-        if _running_job is not None:
-            dataset_id, job_id = _running_job
-            status_file = _jobs_dir(dataset_id) / job_id / "status.json"
-            if _active_status(_read_status_file(status_file)):
-                return _running_job
-            _running_job = None
-        if WORKFLOW_MODELS_ROOT.exists():
-            for status_file in WORKFLOW_MODELS_ROOT.glob("*/jobs/*/status.json"):
-                payload = _read_status_file(status_file)
-                if _active_status(payload):
-                    dataset_id = status_file.parents[2].name
-                    return (dataset_id, status_file.parent.name)
-        return None
+            logger.info(
+                "accepted training job %s (dataset=%s objective=%s candidates=%s fingerprint=%s)",
+                job_id,
+                dataset_id,
+                objective,
+                candidates,
+                prepare_fingerprint,
+            )
+            return {
+                "job_id": job_id,
+                "status": "queued",
+                "links": {"status": f"/workflow/jobs/{job_id}"},
+            }
+        finally:
+            if reservation_acquired and reservation is not None:
+                reservation.release()
+            submission_lock.release()
 
     # -- reads (§3.9) ----------------------------------------------------------
 
@@ -372,8 +483,8 @@ class WorkflowJobService:
 
     def _job_dir_for(self, job_id: str) -> tuple[str, Path, dict[str, Any]]:
         """Locate a job dir by id -> ``(dataset_id, job_dir, status payload)``; 404."""
-        if _valid_job_id(job_id) and WORKFLOW_MODELS_ROOT.exists():
-            for status_file in WORKFLOW_MODELS_ROOT.glob(f"*/jobs/{job_id}/status.json"):
+        if _valid_job_id(job_id) and wf_datasets.WORKFLOW_MODELS_ROOT.exists():
+            for status_file in wf_datasets.WORKFLOW_MODELS_ROOT.glob(f"*/jobs/{job_id}/status.json"):
                 payload = _read_status_file(status_file)
                 if payload is not None:
                     return status_file.parents[2].name, status_file.parent, payload
@@ -428,14 +539,24 @@ class WorkflowJobService:
                     "prepare_fingerprint": payload.get("prepare_fingerprint"),
                 }
 
-        ranking = self._rank_candidates(objective, merged)
-
         report = None
         try:
             report = preview_report(dataset_id)
         except UnknownDataset:
             report = None
         current_fingerprint = report.fingerprint if report else None
+
+        fresh = (
+            {
+                name: entry
+                for name, entry in merged.items()
+                if current_fingerprint is not None
+                and entry.get("prepare_fingerprint") == current_fingerprint
+            }
+            if current_fingerprint is not None
+            else {}
+        )
+        ranking = self._rank_candidates(objective, fresh)
 
         candidates: list[dict[str, Any]] = []
         for name, entry in merged.items():
@@ -445,10 +566,18 @@ class WorkflowJobService:
             # the dataset was re-prepared after this job trained (its metrics
             # describe a previous split). Missing fingerprints (pre-F1 jobs)
             # flag too — provenance cannot be verified for them.
-            row["stale_split"] = bool(
-                current_fingerprint is not None
-                and entry.get("prepare_fingerprint") != current_fingerprint
+            stale = (
+                current_fingerprint is None
+                or entry.get("prepare_fingerprint") != current_fingerprint
             )
+            row["stale_split"] = stale
+            row["eligible_for_selection"] = not stale
+            if stale:
+                row["stale_note"] = (
+                    "This result was trained against a different or unverifiable "
+                    "preprocessing fingerprint. Re-run preprocessing and training "
+                    "before using it for current model comparison."
+                )
             candidates.append(row)
         candidates.sort(
             key=lambda row: ranking.index(row["name"]) if row["name"] in ranking else len(ranking)
@@ -464,13 +593,9 @@ class WorkflowJobService:
 
         bootstrap = None
         if objective == "regression" and len(ranking) >= 2:
-            # F1: a cross-split comparison is meaningless — only bootstrap a
-            # pair trained on the same prepare fingerprint.
-            same_split = merged[ranking[0]].get("prepare_fingerprint") == merged[
-                ranking[1]
-            ].get("prepare_fingerprint")
-            if same_split:
-                bootstrap = self._regression_bootstrap(dataset_id, merged, ranking[0], ranking[1])
+            bootstrap = self._regression_bootstrap(
+                dataset_id, fresh, ranking[0], ranking[1]
+            )
 
         return {
             "objective": objective,
@@ -583,10 +708,28 @@ class WorkflowJobService:
                     f"(status: {results[candidate].get('status')})"
                 ),
             )
+        report = None
+        try:
+            report = preview_report(_dataset_id)
+        except UnknownDataset:
+            report = None
+        current_fingerprint = report.fingerprint if report else None
+        job_fingerprint = status.get("prepare_fingerprint")
+        if current_fingerprint is None or job_fingerprint != current_fingerprint:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"candidate {candidate!r} of job {job_id} is stale or unverifiable: "
+                    "its training fingerprint does not match the current preprocessing "
+                    "fingerprint; re-run preprocessing and training"
+                ),
+            )
+
         from ml.workflow.evaluate import evaluation_payload  # noqa: PLC0415
 
         try:
             payload = evaluation_payload(job_dir, candidate)
+            payload["prepare_fingerprint"] = current_fingerprint
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:

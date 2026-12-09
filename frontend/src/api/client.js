@@ -34,7 +34,7 @@ export { API_URL }
 const API_KEY = import.meta.env.VITE_API_KEY || ''
 
 /** Max time any API request may stay in flight before it is aborted (AUD-10). */
-export const REQUEST_TIMEOUT_MS = 30_000
+export const REQUEST_TIMEOUT_MS = IS_RENDER_HOSTED_API ? 90_000 : 30_000
 
 /**
  * One entry of a FastAPI 422 `detail` list, normalized to a stable shape.
@@ -147,7 +147,7 @@ export async function request(path, options = {}) {
     if (error?.name === 'AbortError') throw error // caller-initiated cancel; callers ignore it
     if (error?.name === 'TimeoutError') {
       throw new ApiError(
-        `Request timed out after ${REQUEST_TIMEOUT_MS / 1000} seconds — the API may be busy or unreachable. Check your connection and try again.`,
+        `Request timed out after ${REQUEST_TIMEOUT_MS / 1000} seconds — the API may be starting, busy, or unreachable. If this is a free Render instance, it can take about a minute to wake after idle. Check your connection and try again.`,
         0,
       )
     }
@@ -155,7 +155,7 @@ export async function request(path, options = {}) {
       throw new ApiError('You appear to be offline. Check your connection and try again.', 0)
     }
     throw new ApiError(
-      `Cannot reach the PropPulse API at ${API_URL}. Is the backend running?`,
+      `The browser could not connect to the PropPulse API at ${API_URL}. Check that the frontend VITE_API_URL points to the live backend and that the backend CORS_ORIGINS includes this frontend origin. If the issue persists, inspect the browser Network tab for the failed request.`,
       0,
     )
   }

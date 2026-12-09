@@ -521,7 +521,7 @@ export default function Layout() {
   // §21 keyboard-walk regression).
   useEffect(() => {
     const active = sidebarRef.current?.querySelector('.pipeline-stepper li.is-active a')
-    const strip = active?.closest('.shell-navwrap') ?? active?.closest('.pipeline-stepper')
+    const strip = active?.closest('.shell-nav') ?? active?.closest('.pipeline-stepper')
     if (!active || !strip) return
     const delta = active.getBoundingClientRect().left - strip.getBoundingClientRect().left
     strip.scrollLeft += delta - (strip.clientWidth - active.clientWidth) / 2

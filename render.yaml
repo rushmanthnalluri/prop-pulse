@@ -9,7 +9,8 @@ services:
     plan: free
     buildCommand: pip install -r backend/requirements.txt
     startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
-    healthCheckPath: /health
+    # Readiness avoids routing traffic to a process whose model artifacts are still loading.
+    healthCheckPath: /ready
     envVars:
       # Dependencies are pinned/verified on Python 3.14.5 (see backend/requirements.txt).
       - key: PYTHON_VERSION
@@ -17,6 +18,17 @@ services:
       # Must match the frontend service URL below (no trailing slash).
       - key: CORS_ORIGINS
         value: https://prop-pulse-frontend.onrender.com
+      # Keep math libraries single-threaded on the 512 MiB free-tier service.
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: MKL_NUM_THREADS
+        value: "1"
+      - key: NUMEXPR_NUM_THREADS
+        value: "1"
+      - key: VECLIB_MAXIMUM_THREADS
+        value: "1"
 
   # Vite + React frontend. VITE_API_URL is baked into the bundle at build time.
   - type: web

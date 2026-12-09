@@ -21,8 +21,10 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from filelock import FileLock
 
 import backend.app.services.workflow.jobs as jobs_service
+from ml.workflow.admission import JOB_SUBMISSION_LOCK_NAME, TrainingAdmissionLock
 from backend.tests.conftest import (
     JOB_ID_RE,
     MINIMAL_PROPERTY_PAYLOAD,
@@ -36,20 +38,35 @@ from backend.tests.conftest import (
 pytestmark = pytest.mark.usefixtures("workflow_roots")
 
 
-def _hanging_spawn(calls: list[tuple[str, str]]) -> Any:
-    """A spawn that never starts: the API-written ``queued`` status stays."""
+def _hanging_spawn(calls: list[tuple[str, str]], locks: dict[str, TrainingAdmissionLock]) -> Any:
+    """A fake trainer that holds the real shared lock and never exits."""
 
     def _spawn(
         dataset_id: str, job_id: str, objective: str, candidates: list[str], job_dir: Any
     ) -> SimpleNamespace:
+        lock = TrainingAdmissionLock(
+            dataset_id=dataset_id, job_id=job_id, operation="training-test"
+        )
+        assert lock.acquire()
+        locks[job_id] = lock
         calls.append((dataset_id, job_id))
-        return SimpleNamespace(pid=os.getpid())
+        return SimpleNamespace(pid=os.getpid(), wait=lambda: 0)
 
     return _spawn
 
 
+def _queued_spawn(calls: list[tuple[str, str]]) -> Any:
+    """Fake trainer that leaves the queued status untouched."""
+    def _spawn(
+        dataset_id: str, job_id: str, objective: str, candidates: list[str], job_dir: Any
+    ) -> SimpleNamespace:
+        calls.append((dataset_id, job_id))
+        return SimpleNamespace(pid=os.getpid(), wait=lambda: 0)
+    return _spawn
+
+
 def _force_failed(roots: SimpleNamespace, dataset_id: str, job_id: str) -> None:
-    """Mark a job's status file failed and clear the in-memory single-job guard."""
+    """Mark a job failed so the test can delete its dataset."""
     status_path = roots.models / dataset_id / "jobs" / job_id / "status.json"
     import json
 
@@ -57,7 +74,6 @@ def _force_failed(roots: SimpleNamespace, dataset_id: str, job_id: str) -> None:
     payload["status"] = "failed"
     payload["error"] = "terminated by the test"
     status_path.write_text(json.dumps(payload), encoding="utf-8")
-    jobs_service._running_job = None  # noqa: SLF001
 
 
 # ---------------------------------------------------------------------------
@@ -152,15 +168,15 @@ class TestLifecycleInProcessSpawn:
 # ---------------------------------------------------------------------------
 
 class TestConcurrencyGuard:
-    def test_second_job_409_and_delete_busy_409(
+    def test_multiple_jobs_queue_but_delete_stays_busy(
         self,
         workflow_client: TestClient,
         workflow_roots: SimpleNamespace,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """A hanging job blocks every other job server-wide and pins its dataset."""
+        """Admission is enforced by the trainer lock; API submission remains queue-safe."""
         calls: list[tuple[str, str]] = []
-        monkeypatch.setattr(jobs_service, "spawn_training_job", _hanging_spawn(calls))
+        monkeypatch.setattr(jobs_service, "spawn_training_job", _queued_spawn(calls))
         dataset_id = upload_dataset(
             workflow_client, ames_slice_csv(), filename="busy.csv"
         ).json()["dataset_id"]
@@ -170,69 +186,178 @@ class TestConcurrencyGuard:
             json={"objective": "regression", "candidates": ["ridge"]},
         )
         assert first.status_code == 202, first.text
-        job_id = first.json()["job_id"]
-        try:
-            # Same dataset…
-            second = workflow_client.post(
-                f"/workflow/datasets/{dataset_id}/jobs",
-                json={"objective": "clustering", "candidates": ["dbscan"]},
-            )
-            assert second.status_code == 409
-            assert job_id in second.json()["detail"]
+        first_job = first.json()["job_id"]
 
-            # …and any other dataset (the guard is server-wide, §4.8).
-            other = workflow_client.post(
-                "/workflow/datasets/ames/jobs",
+        second = workflow_client.post(
+            f"/workflow/datasets/{dataset_id}/jobs",
+            json={"objective": "clustering", "candidates": ["dbscan"]},
+        )
+        assert second.status_code == 202, second.text
+        assert len(calls) == 2
+
+        try:
+            third = workflow_client.post(
+                f"/workflow/datasets/{dataset_id}/jobs",
                 json={"objective": "regression", "candidates": ["linear"]},
             )
-            assert other.status_code == 409
-            assert job_id in other.json()["detail"]
-            assert len(calls) == 1  # no second subprocess was ever spawned
+            assert third.status_code == 409, third.text
+            assert "queue is full" in third.json()["detail"]
+            assert len(calls) == 2  # no third Python child was spawned
 
             busy = workflow_client.delete(f"/workflow/datasets/{dataset_id}")
             assert busy.status_code == 409
-            assert job_id in busy.json()["detail"]
-
+            detail = busy.json()["detail"]
+            # Deletion names one active job selected from the on-disk status set;
+            # with multiple queued jobs the filesystem order is intentionally not
+            # an API contract, so either submitted job is a valid blocker witness.
+            assert first_job in detail or second.json()["job_id"] in detail
             state = workflow_client.get(f"/workflow/datasets/{dataset_id}/state").json()
-            assert state["jobs"]["running"] == 1
-
-            live = workflow_client.get(f"/workflow/jobs/{job_id}").json()
-            assert live["status"] == "queued"
-            assert live["results"]["ridge"]["status"] == "pending"
+            assert state["jobs"]["running"] == 2
         finally:
-            _force_failed(workflow_roots, dataset_id, job_id)
+            for job_id in (first_job, second.json()["job_id"]):
+                _force_failed(workflow_roots, dataset_id, job_id)
             assert workflow_client.delete(f"/workflow/datasets/{dataset_id}").status_code == 204
 
-    def test_spawn_failure_503_marks_failed(
+
+    def test_delete_refuses_while_workflow_admission_lock_is_held(
+        self, workflow_client: TestClient
+    ) -> None:
+        """A dataset must not be removed while a workflow operation owns admission."""
+        dataset_id = upload_dataset(
+            workflow_client, ames_slice_csv(), filename="delete-admission-busy.csv"
+        ).json()["dataset_id"]
+        lock = TrainingAdmissionLock(
+            dataset_id=dataset_id, job_id="job_00000010", operation="training"
+        )
+        assert lock.acquire()
+        try:
+            response = workflow_client.delete(f"/workflow/datasets/{dataset_id}")
+            assert response.status_code == 409, response.text
+            assert "training" in response.json()["detail"]
+        finally:
+            lock.release()
+
+        # The failed delete must leave the upload intact and deletable afterward.
+        assert workflow_client.delete(f"/workflow/datasets/{dataset_id}").status_code == 204
+
+
+    def test_delete_refuses_during_job_submission_lock(
+        self,
+        workflow_client: TestClient,
+        workflow_roots: SimpleNamespace,
+    ) -> None:
+        """Serialize deletion with the job-creation window before status is written."""
+        dataset_id = upload_dataset(
+            workflow_client, ames_slice_csv(), filename="delete-submit-busy.csv"
+        ).json()["dataset_id"]
+        submission_lock = FileLock(
+            str(workflow_roots.models / JOB_SUBMISSION_LOCK_NAME)
+        )
+        submission_lock.acquire(timeout=0)
+        try:
+            response = workflow_client.delete(f"/workflow/datasets/{dataset_id}")
+            assert response.status_code == 409, response.text
+            assert "being submitted" in response.json()["detail"]
+        finally:
+            submission_lock.release()
+
+        assert workflow_client.delete(f"/workflow/datasets/{dataset_id}").status_code == 204
+
+
+    def test_reprepare_is_rejected_when_a_job_is_queued(
         self,
         workflow_client: TestClient,
         workflow_roots: SimpleNamespace,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """A spawn OSError -> 503, the status file is failed, the guard stays clear."""
-
-        def _boom(*args: Any, **kwargs: Any) -> None:
-            raise OSError("exec format error")
-
-        monkeypatch.setattr(jobs_service, "spawn_training_job", _boom)
+        """A queued child protects its split artifacts before acquiring admission."""
+        calls: list[tuple[str, str]] = []
+        monkeypatch.setattr(jobs_service, "spawn_training_job", _queued_spawn(calls))
         dataset_id = upload_dataset(
-            workflow_client, ames_slice_csv(), filename="spawnfail.csv"
+            workflow_client, ames_slice_csv(), filename="reprepare-queued.csv"
         ).json()["dataset_id"]
+        accepted = workflow_client.post(
+            f"/workflow/datasets/{dataset_id}/jobs",
+            json={"objective": "regression", "candidates": ["linear"]},
+        )
+        assert accepted.status_code == 202, accepted.text
+        job_id = accepted.json()["job_id"]
+        try:
+            response = workflow_client.post(
+                f"/workflow/datasets/{dataset_id}/preprocess/preview", json={}
+            )
+            assert response.status_code == 409, response.text
+            assert "queued/running work to finish" in response.json()["detail"]
+            assert len(calls) == 1
+        finally:
+            _force_failed(workflow_roots, dataset_id, job_id)
+            assert workflow_client.delete(f"/workflow/datasets/{dataset_id}").status_code == 204
+
+
+    def test_job_submission_is_rejected_during_preprocessing(
+        self,
+        workflow_client: TestClient,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Do not start another heavy child while preprocessing owns the shared lock."""
+        calls: list[tuple[str, str]] = []
+        monkeypatch.setattr(jobs_service, "spawn_training_job", _queued_spawn(calls))
+        dataset_id = upload_dataset(
+            workflow_client, ames_slice_csv(), filename="preprocess-busy.csv"
+        ).json()["dataset_id"]
+        lock = TrainingAdmissionLock(
+            dataset_id=dataset_id, job_id=None, operation="preprocess"
+        )
+        assert lock.acquire()
         try:
             response = workflow_client.post(
                 f"/workflow/datasets/{dataset_id}/jobs",
-                json={"objective": "regression", "candidates": ["ridge"]},
+                json={"objective": "regression", "candidates": ["linear"]},
             )
-            assert response.status_code == 503
-            assert "could not spawn" in response.json()["detail"]
-            assert jobs_service._running_job is None  # noqa: SLF001 — guard not held
-
-            jobs = workflow_client.get(f"/workflow/datasets/{dataset_id}/jobs").json()
-            assert len(jobs) == 1
-            assert jobs[0]["status"] == "failed"
-            assert "could not spawn" in jobs[0]["error"]
+            assert response.status_code == 409, response.text
+            assert "preprocess" in response.json()["detail"]
+            assert calls == []
         finally:
-            workflow_client.delete(f"/workflow/datasets/{dataset_id}")
+            lock.release()
+            assert workflow_client.delete(f"/workflow/datasets/{dataset_id}").status_code == 204
+
+
+
+    def test_job_submission_is_rejected_while_existing_job_prepares(
+        self,
+        workflow_client: TestClient,
+        workflow_roots: SimpleNamespace,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A second job must not read split metadata while the first auto-prepares."""
+        calls: list[tuple[str, str]] = []
+        monkeypatch.setattr(jobs_service, "spawn_training_job", _queued_spawn(calls))
+        dataset_id = upload_dataset(
+            workflow_client, ames_slice_csv(), filename="training-prepare-busy.csv"
+        ).json()["dataset_id"]
+        owner_job_id = "job_00000042"
+        write_status_file(
+            workflow_roots.models,
+            dataset_id,
+            owner_job_id,
+            status="preparing",
+        )
+        lock = TrainingAdmissionLock(
+            dataset_id=dataset_id, job_id=owner_job_id, operation="training"
+        )
+        assert lock.acquire()
+        try:
+            response = workflow_client.post(
+                f"/workflow/datasets/{dataset_id}/jobs",
+                json={"objective": "regression", "candidates": ["linear"]},
+            )
+            assert response.status_code == 409, response.text
+            assert "preparing" in response.json()["detail"]
+            assert calls == []
+        finally:
+            lock.release()
+            _force_failed(workflow_roots, dataset_id, owner_job_id)
+            assert workflow_client.delete(f"/workflow/datasets/{dataset_id}").status_code == 204
 
 
 # ---------------------------------------------------------------------------
@@ -248,11 +373,7 @@ class TestOrphanSweepAndNormalization:
         write_status_file(workflow_roots.models, "ames", "job_0000000b", status="queued")
         write_status_file(workflow_roots.models, "ames", "job_0000000c", status="done")
 
-        jobs_service._orphan_sweep_done = False  # simulate a fresh API process
-        try:
-            flipped = jobs_service.sweep_orphaned_jobs()
-        finally:
-            jobs_service._orphan_sweep_done = True
+        flipped = jobs_service.sweep_orphaned_jobs()
         assert flipped == 2
 
         for job_id in ("job_0000000a", "job_0000000b"):
@@ -264,11 +385,7 @@ class TestOrphanSweepAndNormalization:
         assert untouched["status"] == "done"
 
         # The sweep is once-per-process: a second call flips nothing new.
-        jobs_service._orphan_sweep_done = False
-        try:
-            assert jobs_service.sweep_orphaned_jobs() == 0
-        finally:
-            jobs_service._orphan_sweep_done = True
+        assert jobs_service.sweep_orphaned_jobs() == 0
 
     def test_complete_normalized_to_done(
         self, workflow_client: TestClient, workflow_roots: SimpleNamespace

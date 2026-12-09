@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+import os
 import time
 import warnings
 from contextlib import asynccontextmanager
@@ -35,6 +36,8 @@ from backend.app.api import (
 )
 from backend.app.config import Settings, get_settings
 from backend.app.monitoring.middleware import (
+    REQUEST_ID_HEADER,
+    REQUEST_ID_SCOPE_KEY,
     START_TIME_SCOPE_KEY,
     MetricsMiddleware,
     route_template_key,
@@ -50,6 +53,7 @@ from backend.app.security import (
 from backend.app.services.cluster_service import ClusterService
 from backend.app.services.comps_service import CompsService
 from backend.app.services.monitoring_service import MonitoringService
+from backend.app.services.workflow.jobs import sweep_orphaned_jobs
 from backend.app.services.prediction_service import (
     PredictionService,
     force_single_threaded,
@@ -198,6 +202,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
 
         app.state.settings = settings
+        app.state.models_loaded = models_loaded
         app.state.champion = champion
         app.state.neighborhood_stats = neighborhood_stats
         app.state.model_features = list(features_payload["features"])
@@ -212,6 +217,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             f"{app.state.model_version['regression']}"
             f"+{app.state.model_version['classification']}"
         )
+
+        # Clean up jobs left active by a previous API process. This is a true
+        # startup task and runs under the same cross-process lock as training.
+        sweep_orphaned_jobs()
         app.state.prediction_service = PredictionService(
             regression_model=joblib.load(regression_path),
             classification_model=force_single_threaded(joblib.load(classification_path)),
@@ -236,19 +245,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.model_info_payload = model.build_model_info_payload(app.state)
         app.state.model_importance = model.load_model_importance(settings.resolved_model_dir)
 
-        # Warm the lazy SHAP explainer singleton so the first user request
-        # does not pay the ~4-5 s build (reports/PERFORMANCE.md). Best-effort:
-        # any failure leaves the lazy first-request path intact and never
-        # blocks startup.
-        try:
-            from ml.explainability.service import explain_instance  # noqa: PLC0415
+        # Avoid loading SHAP and building its background explainer during
+        # startup by default. On the Render 512 MiB service, eager warming
+        # competed with the isolated workflow-training subprocess and caused
+        # OOM restarts. Opt in only on deployments with sufficient memory.
+        warm_shap = os.getenv("PROPULSE_WARM_SHAP_ON_STARTUP", "false").strip().lower()
+        if warm_shap in {"1", "true", "yes", "on"}:
+            try:
+                from ml.explainability.service import explain_instance  # noqa: PLC0415
 
-            explain_instance(
-                app.state.prediction_service.build_features(_SHAP_WARMUP_PAYLOAD), top_n=5
-            )
-            logger.info("SHAP explainer warmed during startup")
-        except Exception as exc:  # noqa: BLE001 — warm-up must never block startup
-            logger.warning("SHAP warm-up failed; first request will build it lazily: %s", exc)
+                explain_instance(
+                    app.state.prediction_service.build_features(_SHAP_WARMUP_PAYLOAD), top_n=5
+                )
+                logger.info("SHAP explainer warmed during startup")
+            except Exception as exc:  # noqa: BLE001 — warm-up must never block startup
+                logger.warning("SHAP warm-up failed; first request will build it lazily: %s", exc)
+        else:
+            logger.info("SHAP startup warm-up disabled; explainer will initialize lazily")
 
         logger.info(
             "PropPulse API ready: regression=%s classification=%s feature_version=%s",
@@ -283,13 +296,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    app.add_middleware(MetricsMiddleware)
-    # Security hardening (reports/SECURITY.md): added after MetricsMiddleware so
-    # SecurityHeadersMiddleware is the outermost user middleware — its headers
-    # then land on every response that passes through the stack, including the
-    # 413s produced by BodySizeLimitMiddleware.
-    app.add_middleware(BodySizeLimitMiddleware)
-    app.add_middleware(SecurityHeadersMiddleware)
+
+    @app.get("/", include_in_schema=False)
+    def service_root() -> dict[str, str]:
+        """Small root response for generic platform probes; detailed health is /health."""
+        return {"service": "PropPulse API", "status": "ok", "health": "/health"}
 
     app.include_router(health.router)
     app.include_router(predict.router)
@@ -324,7 +335,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ``MetricsMiddleware`` never sees these failures, so the error is
         counted into the monitoring service here directly (AUD-03).
         """
-        logger.exception("unhandled error on %s %s", request.method, request.url.path)
+        request_id = request.scope.get(REQUEST_ID_SCOPE_KEY)
+        logger.exception("unhandled error on %s %s request_id=%s", request.method, request.url.path, request_id)
         monitoring = getattr(request.app.state, "monitoring_service", None)
         if monitoring is not None:
             try:
@@ -337,10 +349,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 monitoring.record_request(route_template_key(request), 500, latency_ms)
             except Exception as metrics_exc:  # noqa: BLE001 — must not mask the 500
                 logger.warning("metrics recording failed in 500 handler: %s", metrics_exc)
+        response_headers = {
+            **SECURITY_HEADERS,
+            REQUEST_ID_HEADER: str(request_id) if request_id else "",
+        }
+        # ServerErrorMiddleware handles this response outside user middleware,
+        # so CORSMiddleware cannot decorate it. Echo only a configured origin;
+        # never use "*" while credentials are enabled.
+        origin = request.headers.get("origin")
+        if origin and origin in settings.cors_origin_list:
+            response_headers.update(
+                {
+                    "Access-Control-Allow-Origin": origin,
+                    "Access-Control-Allow-Credentials": "true",
+                    "Vary": "Origin",
+                }
+            )
         return JSONResponse(
             status_code=500,
             content={"detail": "Internal server error"},
-            headers=SECURITY_HEADERS,
+            headers=response_headers,
         )
 
     return app

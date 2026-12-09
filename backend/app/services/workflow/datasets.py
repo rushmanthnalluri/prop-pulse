@@ -20,8 +20,14 @@ import logging
 from typing import Any
 
 from fastapi import HTTPException
+from filelock import FileLock, Timeout
 
 from ml.workflow import datasets as wf_datasets
+from ml.workflow.admission import (
+    JOB_SUBMISSION_LOCK_NAME,
+    TrainingAdmissionLock,
+    read_training_owner,
+)
 from ml.workflow.datasets import (
     MAX_UPLOAD_ROWS,
     CorruptUpload,
@@ -31,7 +37,12 @@ from ml.workflow.datasets import (
     UploadReport,
     UploadValidationError,
 )
-from ml.workflow.prepare import MIN_TRAIN_ROWS, preview_report
+from ml.workflow.prepare import (
+    MIN_TRAIN_ROWS,
+    PrepareConfig,
+    effective_train_row_count,
+    preview_report,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -128,15 +139,65 @@ class WorkflowDatasetService:
         return self.build_state(self._record_or_404(dataset_id))
 
     def delete_dataset(self, dataset_id: str) -> None:
-        """Delete an upload (storage + sandbox); 400 bundled, 404 unknown, 409 busy."""
+        """Delete an upload under the same submission/admission lock order as training."""
+        # Preserve 400/404 validation responses even when another workflow is active.
         try:
-            wf_datasets.delete_dataset(dataset_id)
-        except ValueError as exc:  # bundled: "The bundled dataset cannot be deleted"
+            wf_datasets.get_record(dataset_id)
+        except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except UnknownDataset as exc:
             raise _unknown_404(exc) from exc
-        except DatasetBusyError as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if dataset_id == wf_datasets.BUNDLED_DATASET_ID:
+            raise HTTPException(
+                status_code=400, detail="The bundled dataset cannot be deleted"
+            )
+
+        queue_root = wf_datasets.WORKFLOW_MODELS_ROOT
+        queue_root.mkdir(parents=True, exist_ok=True)
+        submission_lock = FileLock(str(queue_root / JOB_SUBMISSION_LOCK_NAME))
+        try:
+            submission_lock.acquire(timeout=0)
+        except Timeout as exc:
+            raise HTTPException(
+                status_code=409,
+                detail="another workflow job is being submitted; retry shortly",
+            ) from exc
+
+        admission = TrainingAdmissionLock(
+            dataset_id=dataset_id, job_id=None, operation="dataset-delete"
+        )
+        admission_acquired = False
+        try:
+            admission_acquired = admission.acquire()
+            if not admission_acquired:
+                owner = read_training_owner()
+                if owner is None:
+                    detail = (
+                        "cannot delete while another workflow operation is active; "
+                        "retry when it finishes"
+                    )
+                else:
+                    detail = (
+                        f"cannot delete dataset {dataset_id!r} while workflow operation "
+                        f"{owner.get('operation')!r} is active on dataset "
+                        f"{owner.get('dataset_id')!r}"
+                    )
+                    if owner.get("job_id") is not None:
+                        detail += f" (job {owner.get('job_id')!r})"
+                raise HTTPException(status_code=409, detail=detail)
+
+            try:
+                wf_datasets.delete_dataset(dataset_id)
+            except ValueError as exc:  # bundled: "The bundled dataset cannot be deleted"
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            except UnknownDataset as exc:
+                raise _unknown_404(exc) from exc
+            except DatasetBusyError as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
+        finally:
+            if admission_acquired:
+                admission.release()
+            submission_lock.release()
 
     # -- state assembly (§3.2) -----------------------------------------------
 
@@ -147,8 +208,8 @@ class WorkflowDatasetService:
         lists objectives with at least one completed job. ``can_train``
         enforces the §2.3 row window (post-split train rows >=
         ``MIN_TRAIN_ROWS`` and upload rows <= ``MAX_UPLOAD_ROWS``); the train
-        count is the persisted split size when prepared, else the default
-        70/15/15 estimate.
+        count is the persisted post-outlier preparation split size when prepared,
+        else the exact default preparation calculation is used without writing artifacts.
         """
         statuses = job_status_scan(record.dataset_id)
         counts = {"total": len(statuses), "running": 0, "done": 0, "failed": 0}
@@ -180,31 +241,41 @@ class WorkflowDatasetService:
 
     @staticmethod
     def _train_window(record: DatasetRecord) -> tuple[bool, str | None]:
-        """The §2.3 training row window; ``(False, reason)`` when outside it."""
+        """Return train eligibility using the exact stage-06 row calculation."""
         if record.n_rows > MAX_UPLOAD_ROWS:
             return False, (
                 f"dataset has {record.n_rows} rows; training is capped at "
                 f"{MAX_UPLOAD_ROWS} rows (the 01-05 exploration stages remain available)"
             )
-        n_train: int | None = None
+
         try:
             report = preview_report(record.dataset_id)
         except UnknownDataset:
             report = None
+
+        # A prepared dataset's persisted config is the configuration whose
+        # fingerprint downstream jobs will bind to. For a fresh dataset the
+        # same default PrepareConfig used by the self-healing trainer applies.
         if report is not None:
-            n_train = int(report.splits.get("train", 0))
+            try:
+                n_train = int(report.splits['train'])
+            except (KeyError, TypeError, ValueError) as exc:
+                return False, f"dataset preparation report is corrupt: {exc}"
         else:
-            # Default-fraction estimate (70/15/15) for an unprepared dataset.
-            n = record.n_rows
-            n_train = n - round(n * 0.15) - round(n * 0.15)
+            try:
+                n_train = effective_train_row_count(record.dataset_id, PrepareConfig())
+            except (ValueError, FileNotFoundError) as exc:
+                return False, f"dataset cannot be prepared for training: {exc}"
+
         if n_train < MIN_TRAIN_ROWS:
             return False, (
-                f"post-split train split has ~{n_train} rows; training and "
+                f"post-preparation train split has {n_train} rows; training and "
                 f"preprocessing require >= {MIN_TRAIN_ROWS} (dataset has "
                 f"{record.n_rows} rows total — the 01-05 exploration stages "
                 "remain available)"
             )
         return True, None
+
 
     # -- shared --------------------------------------------------------------
 

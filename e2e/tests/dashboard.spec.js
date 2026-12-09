@@ -115,7 +115,8 @@ test('overview loads: hero, 8 headline metrics, driver rows, pipeline list', asy
   expect(await drivers.count()).toBe(5)
 
   // The record tiles (8 domain groups) link into stage 02.
-  expect(await page.locator('.group-index .group-cell').count()).toBe(8)
+  const recordTiles = page.locator('.group-index .group-cell')
+  await expect(recordTiles).toHaveCount(8, { timeout: 30_000 })
 
   // The pipeline roadmap lists the nine live stages into /workflow/*.
   const stages = page.locator('.pipeline-list .pipeline-row')
@@ -451,7 +452,7 @@ test('API-down state: valuation submit shows a reachable error (LAST — stops b
   const error = page
     .locator('main')
     .getByRole('alert')
-    .filter({ hasText: 'Cannot reach the PropPulse API' })
+    .filter({ hasText: /could not connect to the PropPulse API|You appear to be offline|Request timed out/ })
   await expect(error).toBeVisible()
   expect(killed).toBe(true) // prove the test really stopped the backend
 })
