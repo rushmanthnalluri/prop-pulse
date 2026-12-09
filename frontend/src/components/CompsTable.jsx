@@ -13,7 +13,9 @@
  * comparison over the fields comps actually serve plus the sale price vs
  * estimate delta (SPEC §6.4 — client-side from the stored payload, no new
  * endpoint). match_scope, percentile, note, and calendar_clamped disclosures
- * render verbatim.
+ * render verbatim. The optional `onData` prop lifts the loaded response (or
+ * null while loading / after an error) so the page's print report can
+ * summarize the same comps without a second request.
  */
 import { Fragment, useEffect, useState } from 'react'
 import { api } from '../api/client'
@@ -115,7 +117,7 @@ function Comparison({ comp, payload, estimate }) {
   )
 }
 
-export default function CompsTable({ payload, estimate }) {
+export default function CompsTable({ payload, estimate, onData }) {
   const [state, setState] = useState({ data: null, loading: true, error: null })
   const [retryKey, setRetryKey] = useState(0)
   const [open, setOpen] = useState({})
@@ -125,21 +127,28 @@ export default function CompsTable({ payload, estimate }) {
     let cancelled = false
     const controller = new AbortController()
     setState({ data: null, loading: true, error: null })
+    // A new payload invalidates the previous comps — never let the report
+    // pair the old subject's sales with the new estimate while reloading.
+    onData?.(null)
     api
       .getComps(payload, controller.signal)
       .then((data) => {
-        if (!cancelled) setState({ data, loading: false, error: null })
+        if (!cancelled) {
+          setState({ data, loading: false, error: null })
+          onData?.(data)
+        }
       })
       .catch((error) => {
         if (!cancelled && error?.name !== 'AbortError') {
           setState({ data: null, loading: false, error })
+          onData?.(null)
         }
       })
     return () => {
       cancelled = true
       controller.abort()
     }
-  }, [payload, retryKey])
+  }, [payload, retryKey, onData])
 
   const comps = Array.isArray(state.data?.comps) ? state.data.comps : []
   const rows = comps.map((comp, index) => ({

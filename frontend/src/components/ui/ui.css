@@ -1,0 +1,230 @@
+/* ==========================================================================
+   UI primitives (DS 2.0) — styles for components/ui/*.
+
+   Token-only: every colour, hairline, radius, shadow, z-tier, type step and
+   easing resolves to the styles.css tokens (the semantic aliases and the
+   type/spacing scales included); geometry stays local. Entrance motion is
+   short and rides --ease-out; the global prefers-reduced-motion block in
+   styles.css stills it. Focus rings come from the global :focus-visible
+   rule — nothing here suppresses them except the dialog panel (a focus
+   *region*, same precedent as .app-body main).
+   ========================================================================== */
+
+/* --- IconButton ---------------------------------------------------------- */
+
+.ui-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background var(--dur-hover),
+    border-color var(--dur-hover),
+    color var(--dur-hover);
+}
+.ui-icon-btn svg { display: block; }
+.ui-icon-btn:hover:not([disabled]) { background: var(--raised); color: var(--text-primary); }
+.ui-icon-btn--outline { border-color: var(--border-strong); color: var(--text-primary); }
+.ui-icon-btn--outline:hover:not([disabled]) { border-color: var(--text-3); }
+.ui-icon-btn--sm { width: 22px; height: 22px; border-radius: var(--radius-sm); }
+.ui-icon-btn[disabled] { opacity: 0.55; cursor: not-allowed; }
+
+/* --- SearchInput --------------------------------------------------------- */
+
+.ui-search { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.ui-search-box { position: relative; display: flex; align-items: center; }
+.ui-search-icon {
+  position: absolute;
+  left: 11px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+/* Room for the glyph and the clear button; the skin itself is .field-input. */
+.ui-search-input { padding-left: 32px; padding-right: 32px; }
+/* The component renders its own clear button. */
+.ui-search-input::-webkit-search-cancel-button { appearance: none; }
+.ui-search-clear { position: absolute; right: 5px; }
+
+/* --- Tabs (APG) ----------------------------------------------------------- */
+
+.ui-tablist {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+}
+.ui-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: none;
+  border: none;
+  font-family: var(--font-ui);
+  font-size: var(--fs-card);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  /* The active bar idiom mirrors the ≤900px stepper: an inset 2px amber
+     rule on the leading edge of the content, never a filled pill. */
+  box-shadow: inset 0 -2px 0 transparent;
+  transition:
+    color var(--dur-hover),
+    box-shadow var(--dur-hover);
+}
+.ui-tab:hover:not([disabled]) { color: var(--text-primary); }
+.ui-tab--selected {
+  color: var(--text-primary);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.ui-tab[disabled] { opacity: 0.55; cursor: not-allowed; }
+.ui-tab-count {
+  font-family: var(--font-mono);
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ui-tabpanel { padding-top: var(--space-4); }
+
+/* --- Menu (dropdown) ------------------------------------------------------ */
+
+.ui-menu { position: relative; display: inline-block; }
+.ui-menu-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: var(--z-dropdown);
+  min-width: 180px;
+  padding: var(--space-1);
+  /* Floating layer: elevated surface + the one sanctioned float shadow. */
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
+  animation: ui-menu-in 0.14s var(--ease-out) backwards;
+}
+.ui-menu-pop--end { left: auto; right: 0; }
+@keyframes ui-menu-in {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.ui-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 7px 10px;
+  background: none;
+  border: none;
+  border-radius: var(--radius);
+  font-family: var(--font-ui);
+  font-size: var(--fs-card);
+  color: var(--text-secondary);
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background var(--dur-hover),
+    color var(--dur-hover);
+}
+.ui-menu-item:hover:not([disabled]),
+.ui-menu-item:focus-visible { background: var(--raised); color: var(--text-primary); }
+.ui-menu-item--danger { color: var(--danger); }
+.ui-menu-item--danger:hover:not([disabled]),
+.ui-menu-item--danger:focus-visible { background: var(--danger-dim); color: var(--danger); }
+.ui-menu-item[disabled] { opacity: 0.55; cursor: not-allowed; }
+
+/* --- Dialog (modal) -------------------------------------------------------- */
+
+.ui-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh var(--space-4) var(--space-4);
+  overflow-y: auto;
+  /* Scrim mixed from the page backdrop token — no new colour enters. */
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  animation: ui-dialog-fade 0.16s var(--ease-out) backwards;
+}
+@keyframes ui-dialog-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.ui-dialog-panel {
+  width: min(460px, 100%);
+  padding: var(--space-5);
+  background: var(--card-sheen), var(--surface-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+  animation: ui-dialog-in 0.16s var(--ease-out) backwards;
+}
+@keyframes ui-dialog-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+/* The panel is a focus *region* (fallback initial-focus target / trap
+   boundary), not a control — same ring suppression as .app-body main. */
+.ui-dialog-panel:focus { outline: none; }
+.ui-dialog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.ui-dialog-title {
+  margin: 0;
+  font-size: var(--fs-section);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+.ui-dialog-body {
+  margin-top: var(--space-3);
+  font-size: var(--fs-body);
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+.ui-dialog-foot {
+  margin-top: var(--space-5);
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* --- DataTable -------------------------------------------------------------- */
+
+.ui-table-empty {
+  padding: var(--space-5) var(--space-4);
+  text-align: center;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+/* --- MetricCard -------------------------------------------------------------- */
+
+.ui-metric-trend {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ui-metric-trend--good { color: var(--success); }
+.ui-metric-trend--bad { color: var(--danger); }

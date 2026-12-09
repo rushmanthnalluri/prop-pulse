@@ -5,14 +5,28 @@
 # artifacts. The container pins python:3.12-slim deliberately — independent of
 # the host's Python 3.14 (ADR-7) — and runs as a non-root user.
 #
+# Multi-stage (2026-09-14 slimming wave, reports/DOCKER_SLIM.md):
+#   builder — creates /opt/venv and installs the pinned serving subset
+#   runtime — copies ONLY the venv + app + required model artifacts; no pip
+#             layer, no build toolchain, no precompiled bytecode ships
+# Both stages pin the SAME base digest: the venv's interpreter symlink targets
+# /usr/local/bin/python3.12, which must be byte-identical across stages, and
+# the tag alone can drift between builds. Re-resolve the digest with:
+#   docker buildx imagetools inspect python:3.12-slim
+#
 # Build from the REPO ROOT (the build context must include ml/, backend/,
 # models/ and data/external/):
 #
 #   docker build -f docker/backend.Dockerfile -t proppulse-backend:latest .
 #
-# NOTE: builds verified 2026-08-07 (Docker Server 29.4.0) — full smoke
-# evidence in reports/DOCKER_SMOKE.md; see docker/README.md.
-FROM python:3.12-slim
+# NOTE: the multi-stage restructure is NOT yet build-verified on this machine
+# (daemon unavailable — static validation only, reports/DOCKER_SLIM.md); CI's
+# docker-build job builds it and smoke-tests /health on every push. The last
+# full in-compose smoke covered the previous single-stage file
+# (reports/DOCKER_SMOKE.md, 2026-08-24); see docker/README.md.
+
+# --- Stage 1: install the pinned deps into a venv ---------------------------
+FROM python:3.12-slim@sha256:78387bc3881b8273120a12ebe6c1ab22b018ccc2c9adf565ae1ac9b536e184ea AS builder
 
 # Python runtime hygiene: unbuffered logs, no .pyc writes, no pip cache.
 ENV PYTHONUNBUFFERED=1 \
@@ -22,11 +36,35 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
+# A dedicated venv gives the runtime stage one self-contained tree to copy.
+# --no-compile skips .pyc generation (PYTHONDONTWRITEBYTECODE=1 means they are
+# never written or read at runtime) — pure size saving; the installed package
+# set is exactly backend/requirements.txt, unchanged.
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
 # Install dependencies first so this layer is cached unless the pinned
 # requirements change. backend/requirements.txt is the slim serving subset
 # (no mlflow — ml.tracking imports mlflow lazily, only inside training calls).
 COPY backend/requirements.txt backend/requirements.txt
-RUN pip install --no-cache-dir -r backend/requirements.txt
+RUN pip install --no-cache-dir --no-compile -r backend/requirements.txt
+
+# --- Stage 2: runtime — venv + app + artifacts only --------------------------
+FROM python:3.12-slim@sha256:78387bc3881b8273120a12ebe6c1ab22b018ccc2c9adf565ae1ac9b536e184ea
+
+# Same runtime hygiene as the builder; PATH puts the venv's python first so
+# `python` below (healthcheck, CMD, drift-check exec) resolves into the venv.
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PATH="/opt/venv/bin:$PATH"
+
+WORKDIR /app
+
+# The dependency tree from the builder — the only artifact that stage ships.
+# Left root-owned on purpose: appuser needs read/execute only, never write.
+COPY --from=builder /opt/venv /opt/venv
 
 # Application code + model artifacts.
 #   ml/      — feature pipeline, clustering serving, explainability, monitoring

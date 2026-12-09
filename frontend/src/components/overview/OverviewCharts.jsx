@@ -1,15 +1,19 @@
 /**
- * Overview chart grid (blueprint §8.1-4) — the reference home's four chart
- * slots rebuilt on PropPulse payloads:
+ * Overview chart grid (blueprint §8.1-4) — the record's shape as a 2×2
+ * equal-weight grid (no full-width orphans; one column ≤820px via the
+ * global .chart-grid rule):
  *
- *   ① "Sales by micro-market"      donut      — GET /market/clusters (page prop)
- *   ② "Field distribution"         histogram  — GET /workflow/datasets/ames/viz/histogram
- *   ③ "Median sale price by field" bars       — GET /workflow/datasets/ames/viz/category
- *   ④ "Price trends by micro-market" lines    — GET /market/trends (session-cached)
+ *   ① "Sales by micro-market"        donut     — GET /market/clusters (page prop)
+ *   ② "Price trends by micro-market" lines     — GET /market/trends (session-cached)
+ *   ③ "Field distribution"           histogram — GET /workflow/datasets/ames/viz/histogram
+ *   ④ "Median sale price by field"   bars      — GET /workflow/datasets/ames/viz/category
  *
- * ④ folds the old standalone TrendsTeaser section into the grid; the
- * reference's ④ (correlation heatmap) stays in the workbench — stage 05 owns
- * the full matrix, and the champion API exposes no correlation payload.
+ * ①+② tell the portfolio/trend story, ③+④ the distributions. ② folds the
+ * old standalone TrendsTeaser into the grid; the shared TrendsChart ships
+ * the wide Market-page skin (.chart-card-wide), which .ov-charts scopes
+ * back to one half-width track here. The reference's correlation heatmap
+ * stays in the workbench — stage 05 owns the full matrix, and the champion
+ * API exposes no correlation payload.
  *
  * The whole grid is one lazy chunk so recharts stays out of the landing
  * bundle (AUDIT §4). Every card owns its skeleton / error+retry / empty
@@ -180,7 +184,39 @@ function MarketDonut({ clusters }) {
 }
 
 /* ------------------------------------------------------------------------- */
-/* ② Field distribution — histogram + smoothed outline, head select           */
+/* ② Price trends by micro-market — lines (folds the old TrendsTeaser)        */
+/* ------------------------------------------------------------------------- */
+
+function TrendsCard() {
+  // Signal-free: api.getTrends is session-cached and shared with the page's
+  // warm-up call — one promise, no abortable duplicate (see Overview.jsx).
+  const fetcher = useCallback(() => api.getTrends(), [])
+  return (
+    <TrendsChart
+      fetcher={fetcher}
+      title="Price trends by micro-market"
+      renderTag={({ firstPeriod, lastPeriod }) =>
+        firstPeriod && lastPeriod ? (
+          <span className="chart-tag">
+            Median sale price · {firstPeriod}–{lastPeriod}
+          </span>
+        ) : null
+      }
+      ariaLabel={({ firstPeriod, lastPeriod }) =>
+        `Line chart of median sale price per micro-market, half-year periods ${firstPeriod} to ${lastPeriod}`
+      }
+      errorTitle="Couldn't load price trends"
+      skeletonHeight={200}
+      margin={{ top: 8, right: 16, bottom: 4, left: 8 }}
+      strokeWidth={1.8}
+      dot={{ r: 2 }}
+      noteClassName="note ov-note-block"
+    />
+  )
+}
+
+/* ------------------------------------------------------------------------- */
+/* ③ Field distribution — histogram + smoothed outline, head select           */
 /* ------------------------------------------------------------------------- */
 
 const HISTOGRAM_FIELDS = [
@@ -323,7 +359,7 @@ function FieldHistogram() {
 }
 
 /* ------------------------------------------------------------------------- */
-/* ③ Median sale price by field — wide bars, head select                      */
+/* ④ Median sale price by field — bars, head select                           */
 /* ------------------------------------------------------------------------- */
 
 const CATEGORY_FIELDS = ['Neighborhood', 'HouseStyle', 'OverallQual', 'BldgType']
@@ -364,7 +400,7 @@ function PriceByField() {
   }, [data])
 
   return (
-    <div className="chart-card chart-card-wide">
+    <div className="chart-card">
       <div className="chart-card-head">
         <h3>Median sale price by field</h3>
         <select
@@ -442,46 +478,14 @@ function PriceByField() {
 }
 
 /* ------------------------------------------------------------------------- */
-/* ④ Price trends by micro-market — wide lines (folds the old TrendsTeaser)   */
-/* ------------------------------------------------------------------------- */
-
-function TrendsCard() {
-  // Signal-free: api.getTrends is session-cached and shared with the page's
-  // warm-up call — one promise, no abortable duplicate (see Overview.jsx).
-  const fetcher = useCallback(() => api.getTrends(), [])
-  return (
-    <TrendsChart
-      fetcher={fetcher}
-      title="Price trends by micro-market"
-      renderTag={({ firstPeriod, lastPeriod }) =>
-        firstPeriod && lastPeriod ? (
-          <span className="chart-tag">
-            Median sale price · {firstPeriod}–{lastPeriod}
-          </span>
-        ) : null
-      }
-      ariaLabel={({ firstPeriod, lastPeriod }) =>
-        `Line chart of median sale price per micro-market, half-year periods ${firstPeriod} to ${lastPeriod}`
-      }
-      errorTitle="Couldn't load price trends"
-      skeletonHeight={200}
-      margin={{ top: 8, right: 16, bottom: 4, left: 8 }}
-      strokeWidth={1.8}
-      dot={{ r: 2 }}
-      noteClassName="note ov-note-block"
-    />
-  )
-}
-
-/* ------------------------------------------------------------------------- */
 
 export default function OverviewCharts({ clusters }) {
   return (
-    <div className="chart-grid mt-32">
+    <div className="chart-grid ov-charts mt-32">
       <MarketDonut clusters={clusters} />
+      <TrendsCard />
       <FieldHistogram />
       <PriceByField />
-      <TrendsCard />
     </div>
   )
 }

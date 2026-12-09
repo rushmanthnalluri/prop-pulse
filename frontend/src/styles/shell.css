@@ -13,42 +13,108 @@
 .shell-root .pipeline-sidebar { overscroll-behavior: contain; }
 
 /* --------------------------------------------------------------------------
-   Brand row — plain wrapper on desktop; ≤900px it becomes the top bar's
-   first row: brand left, in-flow status chip right (replaces the base
-   absolutely-positioned compact dot at a magic-number offset).
+   Entrance motion — one fast fade-and-settle for the shell chrome on app
+   mount, plus the drawer/scrim entrances at ≤900px. `backwards` fill only
+   (transforms drop after the entrance, so sticky descendants are safe); the
+   global reduced-motion block in styles.css zeroes all of it.
    -------------------------------------------------------------------------- */
 
-@media (max-width: 900px) {
-  .shell-brandrow {
-    display: flex;
-    align-items: stretch;
-    border-bottom: 1px solid var(--border);
-  }
-  .shell-brandrow .sidebar-brand {
-    flex: 1;
-    min-width: 0;
-    padding: 13px 16px;
-    border-bottom: none; /* the row carries the hairline */
-  }
-  .shell-brandrow .api-status-compact {
-    position: static; /* beats styles.css `position: absolute; top: 31px` */
-    align-self: center;
-    flex-shrink: 0;
-    gap: 7px;
-    margin-right: 14px;
-    padding: 6px 10px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    font-family: var(--font-mono);
-    font-size: 10px;
-    letter-spacing: 0.04em;
-    color: var(--text-2);
-  }
+@keyframes shell-chrome-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
 }
+@keyframes shell-drawer-in {
+  from { opacity: 0; transform: translateX(-18px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes shell-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.shell-root .shell-navwrap,
+.shell-root .shell-header { animation: shell-chrome-in 0.24s var(--ease-apple) backwards; }
+
+/* --------------------------------------------------------------------------
+   Content-column header — page context (kicker + current page title), the
+   API-status chip and the single quick action. Full-bleed across the content
+   column with the same gutters as <main>; static (never sticky/fixed) so
+   stitched full-page captures stay truthful. ≤900px it doubles as the top
+   bar: hamburger + compact brand + the compact status chip.
+   -------------------------------------------------------------------------- */
+
+.shell-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 40px;
+  border-bottom: 1px solid var(--border);
+}
+
+.shell-page-context {
+  flex: 1;
+  min-width: 0; /* let the title truncate instead of pushing actions out */
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.shell-page-kicker {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.shell-page-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shell-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* The interactive status pill rides the header on desktop: same pill, boxed
+   like the compact chip so it sits on the hairline bar. The sidebar footer's
+   status card is untouched (the two renderings share one status source). */
+.shell-header .shell-status-pill {
+  width: auto;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: background var(--dur-hover), color var(--dur-hover);
+}
+.shell-header .shell-status-pill:hover { background: var(--raised); }
+.shell-header .shell-status-recheck { margin-left: 2px; }
+
+/* Quick action — one quiet primary button; the 13px icon opts down to the
+   sm label size. */
+.shell-quick { gap: 7px; flex-shrink: 0; }
+.shell-quick svg { width: 13px; height: 13px; display: block; }
+
+/* ≤900px top-bar pieces — hidden on desktop. */
+.shell-menu-btn,
+.shell-header-brand { display: none; }
+
+/* --------------------------------------------------------------------------
+   Brand row — plain wrapper on desktop (the brand link carries its own
+   hairline); inside the ≤900px drawer it becomes the drawer's head: brand
+   left, close button right.
+   -------------------------------------------------------------------------- */
+
+.shell-drawer-close { display: none; }
 
 /* --------------------------------------------------------------------------
    Section captions — quiet trailing hairline sections the rail (desktop;
-   captions are hidden inside the ≤900px strip, see .shell-navwrap below).
+   captions stay visible in the ≤900px drawer).
    -------------------------------------------------------------------------- */
 
 .shell-caption {
@@ -64,8 +130,9 @@
 }
 
 /* --------------------------------------------------------------------------
-   Product-nav icons — 18px currentColor glyphs; the active item tints its
-   icon amber to match the step-num accent the pipeline group already had.
+   Product-nav icons — 18px currentColor glyphs on the same 18px column the
+   stepper's .step-num occupies, so both groups align; the active item tints
+   its icon amber to match the step-num accent.
    -------------------------------------------------------------------------- */
 
 .shell-nav-icon {
@@ -76,7 +143,19 @@
   height: 18px;
   flex-shrink: 0;
 }
+.shell-nav-icon svg { display: block; }
 .pipeline-stepper li.is-active .shell-nav-icon { color: var(--accent); }
+
+/* --------------------------------------------------------------------------
+   Stronger active-route indicator (both nav groups, both orientations): the
+   base 2px inset bar grows to 3px and the active label takes the full text
+   colour on top of the base amber wash + 500 weight.
+   -------------------------------------------------------------------------- */
+
+.shell-root .pipeline-stepper li.is-active > a {
+  box-shadow: inset 3px 0 0 var(--accent);
+  color: var(--text);
+}
 
 /* --------------------------------------------------------------------------
    Sidebar footer — labelled dataset fact + service-status card. The pill
@@ -98,7 +177,7 @@
   text-transform: uppercase;
   color: var(--text-3);
 }
-.shell-foot-fact .sidebar-dataset { color: var(--text-2); }
+.shell-foot-fact .sidebar-dataset { color: var(--text-2); text-align: right; }
 
 .shell-status-card {
   margin-top: 8px;
@@ -135,7 +214,8 @@
 /* --------------------------------------------------------------------------
    Collapse toggle + collapsed rail (desktop only). The rail never uses
    display:none on nav labels — it clips them, so link accessible names (and
-   the e2e getByRole name queries) survive collapsing.
+   the e2e getByRole name queries) survive collapsing; the native `title`
+   tooltip on each link stands in for the hidden label.
    -------------------------------------------------------------------------- */
 
 .shell-collapse {
@@ -174,13 +254,14 @@
     padding-left: 0;
     padding-right: 0;
   }
-  /* Clipped, not removed — accessible names survive the rail. */
-  .shell-root--collapsed .brand-text,
-  .shell-root--collapsed .shell-caption,
-  .shell-root--collapsed .pipeline-stepper .step-label,
-  .shell-root--collapsed .shell-status-label,
-  .shell-root--collapsed .shell-status-meta,
-  .shell-root--collapsed .shell-collapse-label {
+  /* Clipped, not removed — accessible names survive the rail. Scoped to the
+     sidebar so the header's own status pill keeps its label + affordance. */
+  .shell-root--collapsed .pipeline-sidebar .brand-text,
+  .shell-root--collapsed .pipeline-sidebar .shell-caption,
+  .shell-root--collapsed .pipeline-sidebar .pipeline-stepper .step-label,
+  .shell-root--collapsed .pipeline-sidebar .shell-status-label,
+  .shell-root--collapsed .pipeline-sidebar .shell-status-meta,
+  .shell-root--collapsed .pipeline-sidebar .shell-collapse-label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -202,19 +283,19 @@
     align-items: center;
     padding: 12px 8px 14px;
   }
-  .shell-root--collapsed .shell-status-card {
+  .shell-root--collapsed .sidebar-footer .shell-status-card {
     margin-top: 0;
     padding: 0;
     border: none;
     background: none;
   }
-  .shell-root--collapsed .shell-status-pill {
+  .shell-root--collapsed .sidebar-footer .shell-status-pill {
     width: auto;
     padding: 5px;
     border-radius: var(--radius);
   }
-  .shell-root--collapsed .shell-status-pill:hover { background: var(--raised); }
-  .shell-root--collapsed .shell-status-recheck { display: none; }
+  .shell-root--collapsed .sidebar-footer .shell-status-pill:hover { background: var(--raised); }
+  .shell-root--collapsed .sidebar-footer .shell-status-recheck { display: none; }
   .shell-root--collapsed .shell-collapse {
     position: relative; /* contain the clipped label */
     justify-content: center;
@@ -225,50 +306,163 @@
 }
 
 /* --------------------------------------------------------------------------
-   ≤900px: ONE merged horizontal nav strip (pipeline stages, hairline,
-   product pages) inside .shell-navwrap — Layout's scroll-centring effect
-   targets this wrapper. Captions drop out; items become ≥40px one-row touch
-   targets; the right-edge fade is the "more items" affordance (mask alpha
-   channel only — the #000 is not a theme colour).
+   ≤900px: the sidebar becomes a slide-in drawer. Closed it is display:none
+   (never off-canvas: the horizontal-overflow audit measures geometry, and
+   hidden tab stops are worse than none), so opening is a mount + entrance
+   animation and closing is instant. The base stylesheet's ≤900px horizontal
+   stepper-strip rules are neutralised back to the desktop's vertical list
+   inside the drawer; the footer (dataset + status card) comes along.
    -------------------------------------------------------------------------- */
 
-.shell-navwrap {
-  /* Desktop: plain column that absorbs the aside's free vertical space,
-     keeping the footer pinned to the bottom exactly as before. */
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
 @media (max-width: 900px) {
-  .shell-navwrap {
-    flex-direction: row;
-    align-items: stretch;
-    overflow-x: auto;
-    padding: 6px 0 8px;
-    scrollbar-width: thin;
-    scrollbar-color: var(--border-strong) transparent;
-    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 28px), transparent);
+  .shell-root .pipeline-sidebar { display: none; }
+
+  .shell-root--nav-open .pipeline-sidebar {
+    display: flex;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(320px, 88vw);
+    height: auto;
+    overflow-y: auto;
+    border-right: 1px solid var(--border);
+    border-bottom: none;
+    box-shadow: var(--shadow-pop);
+    z-index: var(--z-dropdown);
+    animation: shell-drawer-in 0.22s var(--ease-apple);
   }
-  .shell-navwrap .shell-caption { display: none; }
-  .shell-navwrap .pipeline-stepper {
+
+  /* Scrim — alpha-only black, not a theme colour (same carve-out as the
+     scroll-strip mask). */
+  .shell-root .shell-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: var(--z-overlay);
+    animation: shell-fade-in 0.18s var(--ease-apple);
+  }
+
+  /* Drawer head: brand left, close button right, one hairline under. */
+  .shell-root .shell-brandrow {
+    display: flex;
+    align-items: stretch;
+    border-bottom: 1px solid var(--border);
+  }
+  .shell-root .shell-brandrow .sidebar-brand {
+    flex: 1;
+    min-width: 0;
+    padding: 13px 16px;
+    border-bottom: none; /* the row carries the hairline */
+  }
+  .shell-root .shell-drawer-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    align-self: center;
+    flex-shrink: 0;
+    margin-right: 12px;
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text-2);
+    cursor: pointer;
+    transition: background var(--dur-hover), color var(--dur-hover);
+  }
+  .shell-root .shell-drawer-close:hover { background: var(--raised); color: var(--text); }
+
+  /* The drawer is a plain vertical column — undo the base ≤900px strip. */
+  .shell-root .shell-navwrap {
+    flex-direction: column;
+    min-height: 0;
+    padding: 0 0 8px;
+    overflow: visible;
+    mask-image: none;
+  }
+  .shell-root .shell-caption { display: flex; }
+  .shell-root .pipeline-stepper {
     flex: 0 0 auto;
-    overflow: visible; /* the wrapper scrolls, not each nav */
+    overflow: visible;
     padding-bottom: 0;
   }
-  .shell-nav--product {
-    border-left: 1px solid var(--border);
-    margin-left: 4px;
-    padding-left: 4px;
-  }
-  .pipeline-stepper.shell-nav a {
+  .shell-root .pipeline-stepper ol { display: block; padding: 0 10px; }
+  .shell-root .pipeline-stepper.shell-nav a {
     flex-direction: row;
     align-items: center;
-    gap: 8px;
-    min-height: 40px;
-    padding: 9px 13px;
+    gap: 10px;
+    min-height: 40px; /* touch target, same row layout as desktop */
+    padding: 7px 10px;
+    white-space: normal;
   }
+  .shell-root .shell-nav--product {
+    border-left: none;
+    margin-left: 0;
+    padding-left: 0;
+  }
+  .shell-root .step-num { width: 18px; }
+  .shell-root .pipeline-stepper .step-label { font-size: 13px; }
+  .shell-root .pipeline-stepper li.is-active a {
+    box-shadow: inset 3px 0 0 var(--accent);
+    background: linear-gradient(90deg, var(--accent-wash), rgba(217, 166, 63, 0) 65%), var(--raised);
+  }
+
+  /* The dataset fact + status card stay reachable on small screens. */
+  .shell-root .sidebar-footer { display: flex; }
+
+  /* Top bar: hamburger + compact brand + page context + compact chip. */
+  .shell-header { gap: 10px; padding: 10px 24px; }
+  .shell-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text-2);
+    cursor: pointer;
+    transition: background var(--dur-hover), color var(--dur-hover);
+  }
+  .shell-menu-btn:hover { background: var(--raised); color: var(--text); }
+  .shell-header-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px;
+    border-bottom: none;
+    border-radius: var(--radius);
+  }
+  /* The full pill yields to the compact twin in the top bar. */
+  .shell-header .shell-status-pill { display: none; }
+  .shell-header .api-status-compact {
+    position: static; /* beats styles.css `position: absolute; top: 31px` */
+    align-items: center;
+    flex-shrink: 0;
+    gap: 7px;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    color: var(--text-2);
+  }
+}
+
+@media (max-width: 640px) {
+  /* 390px can't carry the quick action beside the chip — the drawer keeps
+     every destination one tap away. */
+  .shell-quick { display: none; }
+  .shell-header { padding: 10px 18px; }
+}
+
+@media (max-width: 520px) {
+  /* Mark-only brand keeps the top bar on one line at 390px. */
+  .shell-header-brand .brand-text { display: none; }
 }
 
 /* --------------------------------------------------------------------------

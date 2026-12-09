@@ -588,9 +588,6 @@ export default function SandboxPredictPanel() {
             }
             busyLabel="Predicting…"
           />
-          <p className="note mt-10">
-            Blank advanced inputs fall back to the model&rsquo;s training-data defaults.
-          </p>
         </div>
 
         <aside className="predict-result" aria-live="polite">

@@ -7,16 +7,21 @@
  *      "Active model" panel (GET /model/info) in the right rail, and a
  *      full-width quick-action row into /valuation, /market, /model,
  *      /health.
- *   2. "Dataset overview" — 8-cell `.metrics.metrics-rows` strip, the lazy
- *      four-card chart grid (recharts stays out of the landing bundle,
- *      AUDIT §4), then the computed "Data insights" list.
- *   3. "What drives the price" — top-5 mean-|SHAP| driver rows
+ *   2. `.ov-nav` mini-nav — a compact hairline-framed anchor strip jumping
+ *      to the five major sections (native href="#…" links: keyboard-
+ *      accessible out of the box, global focus ring applies).
+ *   3. "Dataset overview" — the intelligence hierarchy: KPIs first (8-cell
+ *      `.metrics.metrics-rows` strip), then the portfolio/trend story and
+ *      the distributions as a 2×2 equal-weight chart grid (lazy chunk —
+ *      recharts stays out of the landing bundle, AUDIT §4), then the
+ *      computed "Data insights" list.
+ *   4. "What drives the price" — top-5 mean-|SHAP| driver rows
  *      (GET /model/importance) with a "Full analysis" head link.
- *   4. "The record, at a glance" — group-index tiles counted from the live
+ *   5. "The record, at a glance" — group-index tiles counted from the live
  *      workbench registry (GET /workflow/datasets/ames/features).
- *   5. "Disclosures" — the standing honesty notes (ADR-3, historical window,
+ *   6. "Disclosures" — the standing honesty notes (ADR-3, historical window,
  *      interval coverage).
- *   6. "The pipeline" — the nine-stage roadmap into /workflow/*.
+ *   7. "The pipeline" — the nine-stage roadmap into /workflow/*.
  *
  * Every number comes from the live API layer. The four static GETs are
  * session-cached and fetched signal-free (the shared promise must never be
@@ -40,6 +45,7 @@ import {
   MetricsSkeleton,
   PanelSkeleton,
 } from '../components/StateView'
+import { MetricCard } from '../components/ui'
 import { clusterLabel, TRAIN_SALE_WINDOW } from '../constants'
 import {
   championTag,
@@ -284,6 +290,37 @@ function QuickActions() {
   )
 }
 
+/* -------------------------------------------------------------------------
+ * Mini-nav — the compact anchor strip under the page head. Native
+ * href="#…" links (the workbench's viz-nav pattern), so keyboard focus,
+ * the global focus ring, and reduced-motion-aware smooth scrolling all
+ * come from the platform; scroll-margin on the targets lives in
+ * overview.css.
+ * ------------------------------------------------------------------------- */
+
+const PAGE_SECTIONS = [
+  { id: 'overview-dataset', label: 'Dataset' },
+  { id: 'overview-drivers', label: 'Drivers' },
+  { id: 'overview-record', label: 'Record' },
+  { id: 'overview-disclosures', label: 'Disclosures' },
+  { id: 'overview-pipeline', label: 'Pipeline' },
+]
+
+function MiniNav() {
+  return (
+    <nav className="ov-nav" aria-label="On this page">
+      <span className="ov-nav-label" aria-hidden="true">
+        On this page
+      </span>
+      {PAGE_SECTIONS.map((section) => (
+        <a href={`#${section.id}`} key={section.id}>
+          {section.label}
+        </a>
+      ))}
+    </nav>
+  )
+}
+
 /** Highest half-year median across all trend series → {value, period, label}. */
 function trendsPeak(trends) {
   const periods = Array.isArray(trends?.periods) ? trends.periods : []
@@ -370,13 +407,14 @@ function buildInsights({ clusters, trends, importance, info, sales }) {
   return lines
 }
 
-/** Skeleton matching the lazy chart grid's shape (2 small + 2 wide cards;
-    the donut head carries no tag/select, so its skeleton head is one line). */
+/** Skeleton matching the lazy chart grid's shape (four equal half-width
+    cards; the donut head carries no tag/select, so its skeleton head is one
+    line). */
 function ChartGridFallback() {
   return (
-    <div className="chart-grid mt-32" aria-hidden="true">
-      {[false, false, true, true].map((wide, i) => (
-        <div className={`chart-card${wide ? ' chart-card-wide' : ''}`} key={i}>
+    <div className="chart-grid ov-charts mt-32" aria-hidden="true">
+      {[0, 1, 2, 3].map((i) => (
+        <div className="chart-card" key={i}>
           <div className="chart-card-head">
             <span className="skeleton sk-line" style={{ width: 150, margin: 0 }} />
             {i > 0 && <span className="skeleton sk-line" style={{ width: 90, margin: 0 }} />}
@@ -393,6 +431,8 @@ function ChartGridFallback() {
  * Values derive from /market/clusters, /market/trends, and /model/info and
  * degrade to '—' individually rather than lying; if one source fails, the
  * loaded sources' cells still render and the failures get one shared retry.
+ * Cells render through the shared MetricCard primitive (DS 2.0) — the
+ * .metric / .metric-value / .metric-label vocabulary is unchanged.
  */
 function MetricsRow({ clusters, trends, info, sales }) {
   if (clusters.loading || trends.loading || info.loading) return <MetricsSkeleton count={8} />
@@ -437,10 +477,7 @@ function MetricsRow({ clusters, trends, info, sales }) {
     <>
       <div className="metrics metrics-rows" aria-live="polite">
         {cells.map((cell) => (
-          <div className="metric" key={cell.label}>
-            <span className="metric-value">{cell.value}</span>
-            <span className="metric-label">{cell.label}</span>
-          </div>
+          <MetricCard key={cell.label} label={cell.label} value={cell.value} />
         ))}
       </div>
       {error && (
@@ -537,10 +574,11 @@ export default function OverviewPage() {
         <QuickActions />
       </section>
 
-      <hr className="divider" />
+      {/* 2 · Mini-nav — anchor jumps into the sections below */}
+      <MiniNav />
 
-      {/* 2 · Dataset overview: metrics, charts, insights */}
-      <section className="section" aria-label="Dataset overview">
+      {/* 3 · Dataset overview: KPIs, the 2×2 chart story, insights */}
+      <section className="section" id="overview-dataset" aria-label="Dataset overview">
         <div className="section-head">
           <h2 className="section-title">Dataset overview</h2>
           <span className="mono dim mono-sm">
@@ -590,8 +628,8 @@ export default function OverviewPage() {
 
       <hr className="divider" />
 
-      {/* 3 · What drives the price */}
-      <section className="section" aria-label="What drives the price">
+      {/* 4 · What drives the price */}
+      <section className="section" id="overview-drivers" aria-label="What drives the price">
         <div className="section-head">
           <h2 className="section-title">What drives the price</h2>
           <Link className="section-link" to="/model">
@@ -617,8 +655,8 @@ export default function OverviewPage() {
 
       <hr className="divider" />
 
-      {/* 4 · The record, at a glance */}
-      <section className="section" aria-label="The record, at a glance">
+      {/* 5 · The record, at a glance */}
+      <section className="section" id="overview-record" aria-label="The record, at a glance">
         <div className="section-head">
           <h2 className="section-title">The record, at a glance</h2>
           <Link className="section-link" to="/workflow/02-features">
@@ -663,8 +701,8 @@ export default function OverviewPage() {
 
       <hr className="divider" />
 
-      {/* 5 · Disclosures */}
-      <section className="section" aria-label="Disclosures">
+      {/* 6 · Disclosures */}
+      <section className="section" id="overview-disclosures" aria-label="Disclosures">
         <div className="section-head">
           <h2 className="section-title">Disclosures</h2>
         </div>
@@ -687,8 +725,8 @@ export default function OverviewPage() {
 
       <hr className="divider" />
 
-      {/* 6 · The pipeline */}
-      <section className="section pb-64" aria-label="The pipeline">
+      {/* 7 · The pipeline */}
+      <section className="section pb-64" id="overview-pipeline" aria-label="The pipeline">
         <div className="section-head">
           <h2 className="section-title">The pipeline</h2>
         </div>

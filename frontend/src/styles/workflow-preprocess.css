@@ -16,7 +16,7 @@
   align-items: center;
   gap: 6px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--text-3);
@@ -46,7 +46,7 @@
 
 .wf-config .wf-check {
   margin: 0;
-  padding: 12px 14px;
+  padding: var(--space-3) 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
@@ -68,7 +68,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  padding: 12px 14px;
+  padding: var(--space-3) 14px;
   margin: 0;
 }
 .wf-config .wf-advanced > summary {
@@ -80,19 +80,19 @@
 .wf-config .wf-advanced > summary:hover { color: var(--text); }
 .wf-config .wf-advanced[open] > summary {
   color: var(--text);
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
   padding-bottom: 10px;
   border-bottom: 1px solid var(--border);
 }
 
 /* Before / after: delta-metric row, then the two sample panels. */
 .wfpp-beforeafter .metrics { margin-bottom: 20px; }
-.wfpp-delta-arrow { color: var(--text-3); font-size: 15px; }
+.wfpp-delta-arrow { color: var(--text-3); font-size: var(--fs-section); }
 
 .wfpp-sample-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  gap: var(--space-4);
   align-items: start;
 }
 /* Grid items default to min-width:auto — keep the wide sample tables

@@ -22,8 +22,8 @@
   align-items: flex-start;
   gap: 10px;
   cursor: pointer;
-  padding: 4px 8px;
-  margin: -4px -8px;
+  padding: var(--space-1) var(--space-2);
+  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2));
   border-radius: var(--radius);
   transition: background-color var(--dur-hover);
 }
@@ -35,8 +35,8 @@
   height: 15px;
   flex-shrink: 0;
 }
-.wf-check-label { display: block; font-size: 13px; font-weight: 500; color: var(--text); }
-.wf-check-hint { display: block; font-size: 12.5px; color: var(--text-3); margin-top: 2px; max-width: 640px; }
+.wf-check-label { display: block; font-size: var(--fs-card); font-weight: 500; color: var(--text); }
+.wf-check-hint { display: block; font-size: var(--fs-small); color: var(--text-3); margin-top: 2px; max-width: 640px; }
 
 .wf-advanced { margin: 0; }
 .field-row--3 { grid-template-columns: repeat(3, 1fr); }
@@ -45,7 +45,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px 16px;
+  gap: 10px var(--space-4);
   margin-top: 14px;
 }
 
@@ -64,16 +64,16 @@
   display: flex;
   align-items: stretch;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .wf-flow-node {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 128px;
   flex: 1 1 0;
-  padding: 10px 12px;
+  padding: 10px var(--space-3);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -84,11 +84,11 @@
 .wf-flow-node + .wf-flow-node::before {
   content: '›';
   position: absolute;
-  left: -8px;
+  left: calc(-1 * var(--space-2));
   top: 50%;
   transform: translateY(-50%);
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--fs-small);
 }
 .wf-flow-node--cap {
   background: var(--accent-wash);
@@ -99,14 +99,14 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--text);
 }
 .wf-flow-badge { flex-shrink: 0; }
-.wf-flow-fact { font-size: 11px; color: var(--text-3); }
+.wf-flow-fact { font-size: var(--fs-caption); color: var(--text-3); }
 
-.wf-steps { margin-top: 16px; display: grid; gap: 8px; }
+.wf-steps { margin-top: var(--space-4); display: grid; gap: var(--space-2); }
 .wf-step {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -119,17 +119,17 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   padding: 11px 0;
   cursor: pointer;
   list-style: none;
-  font-size: 13px;
+  font-size: var(--fs-card);
 }
 .wf-step > summary::-webkit-details-marker { display: none; }
 .wf-step > summary::before {
   content: '›';
   color: var(--accent);
-  margin-right: 8px;
+  margin-right: var(--space-2);
   transition: transform 0.15s ease;
 }
 .wf-step[open] > summary::before { transform: rotate(90deg); }
@@ -137,41 +137,41 @@
 .wf-step-name {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   font-weight: 600;
   color: var(--text-2);
   flex: 1;
 }
-.wf-step-fact { font-size: 11px; color: var(--text-3); text-align: right; }
+.wf-step-fact { font-size: var(--fs-caption); color: var(--text-3); text-align: right; }
 .wf-step[open] > summary { border-bottom: 1px solid var(--border); }
 
 .wf-step-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px 24px;
+  gap: var(--space-2) var(--space-5);
   margin: 0;
-  padding: 12px 0 14px;
+  padding: var(--space-3) 0 14px;
 }
 .wf-step-field { min-width: 0; }
 .wf-step-field dt {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-3);
   margin-bottom: 2px;
 }
-.wf-step-field dd { margin: 0; font-size: 12.5px; color: var(--text-2); overflow-wrap: anywhere; }
+.wf-step-field dd { margin: 0; font-size: var(--fs-small); color: var(--text-2); overflow-wrap: anywhere; }
 
-.wf-chip-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.wf-chip-list { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 /* Column names are data tokens — mono with a hairline edge. */
 .wf-mini-chip {
-  padding: 2px 8px;
+  padding: 2px var(--space-2);
   background: var(--raised);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--text-2);
 }
 
@@ -179,12 +179,12 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  margin-top: 16px;
+  margin-top: var(--space-4);
   padding: 10px 14px;
   background: var(--accent-wash);
   border: 1px solid var(--accent-border);
   border-radius: var(--radius-lg);
-  font-size: 12.5px;
+  font-size: var(--fs-small);
   color: var(--text-2);
 }
 .wf-leakage p { margin: 0; }
@@ -198,47 +198,35 @@
    Stage 07 — objective tabs, candidates, live job status, history, comparison
    -------------------------------------------------------------------------- */
 
-.wf-tabs {
-  display: flex;
-  gap: 4px;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 16px;
+/* The objective tabs ride the shared Tabs primitive (components/ui/Tabs.jsx):
+   it owns the full APG pattern — roving tabindex, Arrow/Home/End keys, and
+   id-paired tab/tabpanel wiring. The rules below keep the workbench strip's
+   look on top: no wrap (a scroll strip on narrow widths), the hover wash,
+   and the rounded top corners the wash needs. The .wf-tab label element and
+   the classification SIMULATED badge (.wf-tab-badge) are e2e-pinned markup. */
+.wf-tabs .ui-tablist {
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
   overflow-x: auto; /* scroll strip on narrow widths (UX §8 topbar-strip pattern) */
   scrollbar-width: thin;
 }
-.wf-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-  white-space: nowrap;
-  padding: 8px 14px;
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
+.wf-tabs .ui-tab {
   border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  margin-bottom: -1px;
-  font-family: var(--font-ui);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-3);
-  cursor: pointer;
   transition:
     color var(--dur-hover),
-    border-color var(--dur-hover),
-    background-color var(--dur-hover);
+    background-color var(--dur-hover),
+    box-shadow var(--dur-hover);
 }
-.wf-tab:hover { color: var(--text); background: var(--accent-wash); }
-.wf-tab--active {
-  color: var(--text);
-  border-bottom-color: var(--accent);
-}
+.wf-tabs .ui-tab:hover:not([disabled]) { background: var(--accent-wash); }
+/* The primitive's panel padding would double the strip's margin-bottom. */
+.wf-tabs .ui-tabpanel { padding-top: 0; }
 .wf-tab-badge { flex-shrink: 0; }
 
 .wf-trainpanel .wf-candidates {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px 24px;
+  gap: 10px var(--space-5);
 }
 /* Locked/gated picker (can_train false or a launch in flight): the cards dim
    as one unit — the blocked alert beside them carries the reason. */
@@ -270,8 +258,8 @@
    0% bar never reads as stalled. The global reduced-motion block stills it. */
 .wf-jobprogress--awaiting { animation: wf-await-pulse 1.6s ease-in-out infinite; }
 @keyframes wf-await-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
-.wf-jobstatus-meta { font-size: 11px; color: var(--text-3); margin: 8px 0 0; }
-.wf-jobstatus-waiting { margin: 12px 0 0; }
+.wf-jobstatus-meta { font-size: var(--fs-caption); color: var(--text-3); margin: var(--space-2) 0 0; }
+.wf-jobstatus-waiting { margin: var(--space-3) 0 0; }
 
 .wf-pulse-dot {
   display: inline-block;
@@ -286,17 +274,17 @@
 /* Full-bleed inside .panel-body (padding 14px 16px) so the hairlines and
    the row hover fill span the panel edge to edge. */
 .wf-jobrows {
-  margin: 14px -16px 0;
+  margin: 14px calc(-1 * var(--space-4)) 0;
   border-top: 1px solid var(--border);
 }
 .wf-jobrow {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 12px;
-  padding: 9px 16px;
+  gap: 6px var(--space-3);
+  padding: 9px var(--space-4);
   border-bottom: 1px solid var(--border);
-  font-size: 13px;
+  font-size: var(--fs-card);
   transition: background-color var(--dur-hover);
 }
 .wf-jobrow:hover { background: var(--raised); }
@@ -321,12 +309,12 @@
 .wf-jobrow-name { font-weight: 500; color: var(--text); min-width: 130px; }
 /* Headline metric pins to the trailing edge in tabular mono; under 640px it
    drops to its own line so the name + badge never wrap mid-token. */
-.wf-jobrow-metrics { margin-left: auto; text-align: right; font-size: 12px; color: var(--text-2); }
-.wf-jobrow-error { flex-basis: 100%; font-size: 12px; color: var(--danger); }
+.wf-jobrow-metrics { margin-left: auto; text-align: right; font-size: var(--fs-small); color: var(--text-2); }
+.wf-jobrow-error { flex-basis: 100%; font-size: var(--fs-small); color: var(--danger); }
 .wf-jobrow-error summary {
   cursor: pointer;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -345,7 +333,7 @@
   border-radius: var(--radius);
   background: var(--accent-wash);
   color: var(--accent);
-  font-size: 10px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.07em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -384,7 +372,7 @@
   .cm-grid.cm-grid--totals { grid-template-columns: 78px repeat(3, 1fr); }
   .cm-grid.cm-grid--totals .cm-cell { padding: 10px; }
   .cm-grid.cm-grid--totals .cm-cell strong { font-size: 18px; }
-  .cm-grid.cm-grid--totals .cm-total strong { font-size: 13px; }
+  .cm-grid.cm-grid--totals .cm-total strong { font-size: var(--fs-card); }
 }
 
 @media (max-width: 420px) {
@@ -398,7 +386,7 @@
    scroll affordance; the mask rides the scrollport, so swiping reveals the
    faded content. */
 @media (max-width: 480px) {
-  .wf-tabs {
+  .wf-tabs .ui-tablist {
     /* Sanctioned gradient exception: this is a scroll-edge mask (an alpha
        channel), not a data-surface fill — the one-gradient rule doesn't apply. */
     mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);

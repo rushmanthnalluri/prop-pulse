@@ -35,6 +35,7 @@ import { useApi } from '../../api/useApi'
 import { useToast } from '../../components/Toast'
 import BusyButton from '../../components/shared/BusyButton'
 import { EmptyState, ErrorState, PanelSkeleton } from '../../components/StateView'
+import { MetricCard } from '../../components/ui'
 import PreprocessConfig, { fractionsValid } from '../../components/workflow/PreprocessConfig'
 import BeforeAfterPanel from '../../components/workflow/BeforeAfterPanel'
 import SimulatedBadge from '../../components/workflow/SimulatedBadge'
@@ -459,27 +460,27 @@ export default function PreprocessStage() {
               sealed — they are never shown here.
             </p>
             <div className={rateStep ? 'metrics' : 'metrics metrics--3'}>
-              <div className="metric">
-                <div className="metric-value">{formatNumber(currentReport.splits?.train, 0)}</div>
-                <div className="metric-label">Training rows</div>
-                <div className="metric-hint">models fit here only</div>
-              </div>
-              <div className="metric">
-                <div className="metric-value">{formatNumber(currentReport.splits?.val, 0)}</div>
-                <div className="metric-label">Validation rows</div>
-                <div className="metric-hint">every workbench metric comes from here</div>
-              </div>
-              <div className="metric">
-                <div className="metric-value">{formatNumber(currentReport.splits?.test, 0)}</div>
-                <div className="metric-label">Sealed test rows</div>
-                <div className="metric-hint">stay sealed — never shown</div>
-              </div>
+              <MetricCard
+                label="Training rows"
+                value={formatNumber(currentReport.splits?.train, 0)}
+                context="models fit here only"
+              />
+              <MetricCard
+                label="Validation rows"
+                value={formatNumber(currentReport.splits?.val, 0)}
+                context="every workbench metric comes from here"
+              />
+              <MetricCard
+                label="Sealed test rows"
+                value={formatNumber(currentReport.splits?.test, 0)}
+                context="stay sealed — never shown"
+              />
               {rateStep && (
-                <div className="metric">
-                  <div className="metric-value">{formatPct(rateStep.positive_rate_train, 1)}</div>
-                  <div className="metric-label">Sale-speed rate</div>
-                  <div className="metric-hint">simulated target · train split</div>
-                </div>
+                <MetricCard
+                  label="Sale-speed rate"
+                  value={formatPct(rateStep.positive_rate_train, 1)}
+                  context="simulated target · train split"
+                />
               )}
             </div>
             {rateStep && (

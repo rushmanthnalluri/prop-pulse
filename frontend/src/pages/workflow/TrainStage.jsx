@@ -49,6 +49,7 @@ import { useWorkflow } from './WorkflowShell'
 import * as wf from '../../api/workflow'
 import { useApi } from '../../api/useApi'
 import { useToast } from '../../components/Toast'
+import { Tabs } from '../../components/ui'
 import TrainPanel, { CANDIDATE_INFO } from '../../components/workflow/TrainPanel'
 import JobStatus from '../../components/workflow/JobStatus'
 import JobsList from '../../components/workflow/JobsList'
@@ -393,12 +394,12 @@ export default function TrainStage() {
     [datasetId],
   )
 
-  const toggleCandidate = (name) => {
+  const toggleCandidate = (obj, name) => {
     setSelected((prev) => {
-      const list = prev[objective]
+      const list = prev[obj]
       return {
         ...prev,
-        [objective]: list.includes(name) ? list.filter((n) => n !== name) : [...list, name],
+        [obj]: list.includes(name) ? list.filter((n) => n !== name) : [...list, name],
       }
     })
   }
@@ -502,69 +503,73 @@ export default function TrainStage() {
           </div>
         )}
 
-        <div className="wf-tabs" role="tablist" aria-label="Training objective">
-          {wf.OBJECTIVES.map((obj) => (
-            <button
-              key={obj}
-              type="button"
-              role="tab"
-              aria-selected={objective === obj}
-              className={`wf-tab${objective === obj ? ' wf-tab--active' : ''}`}
-              onClick={() => switchObjective(obj)}
-            >
-              {wf.OBJECTIVE_LABELS[obj]}
-              {obj === 'classification' && <SimulatedBadge className="wf-tab-badge" />}
-            </button>
-          ))}
-        </div>
-
-        <div className="panel">
-          <div className="panel-body">
-            {objective === 'classification' && (
-              <p className="note wf-sim-note">
-                <SimulatedBadge /> The sale-speed target is simulated — a seeded
-                days-on-market simulation. Classification metrics measure fit to that
-                simulation, not a real market outcome.
-              </p>
-            )}
-            <TrainPanel
-              objective={objective}
-              selected={selected[objective]}
-              onToggle={toggleCandidate}
-              onStart={start}
-              starting={starting}
-              disabled={blocked}
-              disabledReason={trainBlockedReason}
-            />
-            {startError && (
-              <div
-                className={`alert mt-12 ${startError.status === 409 ? 'alert-warn' : 'alert-error'}`}
-                role="alert"
-              >
-                <span className="alert-title">
-                  {startError.status === 409
-                    ? 'A training job is already running'
-                    : "Couldn't start the job"}
-                </span>
-                {startError.message}
-                {startError.status === 409 && runningJobId && (
-                  <div className="alert-actions">
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => {
-                        activateJob(runningJobId)
-                        setStartError(null)
-                      }}
+        {/* Objective tabs on the shared Tabs primitive (full APG: roving
+            tabindex, Arrow/Home/End, tab↔tabpanel wiring). The .wf-tab label
+            element and the classification SIMULATED badge are e2e-pinned. */}
+        <Tabs
+          label="Training objective"
+          className="wf-tabs"
+          active={objective}
+          onChange={switchObjective}
+          tabs={wf.OBJECTIVES.map((obj) => ({
+            id: obj,
+            label: (
+              <span className="wf-tab">
+                {wf.OBJECTIVE_LABELS[obj]}
+                {obj === 'classification' && <SimulatedBadge className="wf-tab-badge" />}
+              </span>
+            ),
+            panel: (
+              <div className="panel">
+                <div className="panel-body">
+                  {obj === 'classification' && (
+                    <p className="note wf-sim-note">
+                      <SimulatedBadge /> The sale-speed target is simulated — a seeded
+                      days-on-market simulation. Classification metrics measure fit to that
+                      simulation, not a real market outcome.
+                    </p>
+                  )}
+                  <TrainPanel
+                    objective={obj}
+                    selected={selected[obj]}
+                    onToggle={(name) => toggleCandidate(obj, name)}
+                    onStart={start}
+                    starting={starting}
+                    disabled={blocked}
+                    disabledReason={trainBlockedReason}
+                  />
+                  {startError && (
+                    <div
+                      className={`alert mt-12 ${startError.status === 409 ? 'alert-warn' : 'alert-error'}`}
+                      role="alert"
                     >
-                      View {runningJobId}
-                    </button>
-                  </div>
-                )}
+                      <span className="alert-title">
+                        {startError.status === 409
+                          ? 'A training job is already running'
+                          : "Couldn't start the job"}
+                      </span>
+                      {startError.message}
+                      {startError.status === 409 && runningJobId && (
+                        <div className="alert-actions">
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => {
+                              activateJob(runningJobId)
+                              setStartError(null)
+                            }}
+                          >
+                            View {runningJobId}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
-            )}
-          </div>
-        </div>
+            ),
+          }))}
+        />
 
         {candidates.length > 0 && (
           <div className="model-pick wftp-pick">

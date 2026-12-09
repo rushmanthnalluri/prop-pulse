@@ -159,10 +159,10 @@ export default function MarketPage() {
       <hr className="divider" aria-hidden="true" />
 
       {/* Map + cluster rail + selected-market profile */}
-      <section className="section" aria-label="Neighborhood map">
+      <section className="section market-map" aria-label="Neighborhood map">
         <div className="section-head">
           <h2 className="section-title">The map — approximate neighborhood centroids</h2>
-          <span className="section-note">tab to a point · Enter for details · cards fly the map</span>
+          <span className="section-note">select a point for details · cards fly the map</span>
         </div>
         {loading && (
           <div className="market-map-grid" aria-hidden="true">

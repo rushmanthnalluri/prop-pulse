@@ -39,6 +39,12 @@ class Settings(BaseSettings):
     #: Vite dev :5173, Vite preview :4173, docker :8080). Env-var override
     #: behavior is unchanged — CORS_ORIGINS replaces this list wholesale.
     cors_origins: str = "http://localhost:5173,http://localhost:4173,http://localhost:8080"
+    #: Shared API key for the ``X-API-Key`` header check. Empty (default)
+    #: disables auth entirely — every route then behaves exactly as before.
+    api_key: str = ""
+    #: Max POST requests per client IP per rolling minute. 0 (default)
+    #: disables the rate limiter.
+    rate_limit_rpm: int = 0
 
     @staticmethod
     def _resolve(path: str) -> Path:

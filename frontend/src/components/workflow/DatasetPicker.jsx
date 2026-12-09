@@ -9,19 +9,32 @@
  * WorkflowShell (`useWorkflow`). Selecting a dataset re-points every stage
  * link (`?dataset=` + localStorage mirror); deleting the active dataset falls
  * back to the bundled ames record.
+ *
+ * The panel keeps its dropdown presentation (anchored to the chip, not the
+ * ui Dialog's centered modal) but now carries Dialog-equivalent focus
+ * management: focus moves into the panel on open (the active dataset's row,
+ * else the first focusable, else the panel itself), Tab/Shift+Tab cycle
+ * inside it, Escape closes and returns focus to the chip, and an outside
+ * press closes — returning focus to the chip when the press claimed no
+ * focusable target of its own (the ui Menu primitive's pointer rule).
  */
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { deleteDataset } from '../../api/workflow'
 import { formatDateTime, formatNumber } from '../../format'
 import { useToast } from '../Toast'
 import { ErrorState } from '../StateView'
+import { IconButton } from '../ui'
 import BusyButton from '../shared/BusyButton'
 import { SkeletonLine } from '../shared/Skeleton'
 import { useWorkflow } from '../../pages/workflow/WorkflowShell'
 // Picker's refined states live in the upload sheet (dataset theme) — loaded
 // here because the picker renders on every workflow page, not just stage 01.
 import '../../styles/workflow-upload.css'
+
+/* Same focusable grammar as the ui Dialog primitive. */
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 function ChevronIcon() {
   return (
@@ -45,15 +58,76 @@ export default function DatasetPicker() {
   const [open, setOpen] = useState(false)
   const [confirmId, setConfirmId] = useState(null)
   const rootRef = useRef(null)
+  const chipRef = useRef(null)
+  const panelRef = useRef(null)
+  const panelId = useId()
 
-  // Close on outside pointer / Escape (floating-layer hygiene).
+  /* Refs-only, so the callbacks stay stable for the [open] effects. */
+  const focusPanelStart = useCallback(() => {
+    const panel = panelRef.current
+    if (!panel) return
+    const target =
+      panel.querySelector('.wf-ds-item--active .wf-ds-choose') ??
+      panel.querySelector(FOCUSABLE) ??
+      panel
+    target.focus()
+  }, [])
+
+  const closePicker = useCallback((returnFocus) => {
+    setOpen(false)
+    setConfirmId(null)
+    if (returnFocus) chipRef.current?.focus()
+  }, [])
+
+  // Initial focus into the freshly opened panel.
+  useEffect(() => {
+    if (open) focusPanelStart()
+  }, [open, focusPanelStart])
+
+  // Floating-layer focus hygiene (Dialog/Menu primitive semantics): Escape
+  // closes with focus returned to the chip; Tab/Shift+Tab cycle inside the
+  // panel; an outside press closes, then returns focus to the chip when the
+  // press itself landed on nothing focusable.
   useEffect(() => {
     if (!open) return undefined
     const onPointerDown = (event) => {
-      if (!rootRef.current?.contains(event.target)) setOpen(false)
+      if (rootRef.current?.contains(event.target)) return
+      setOpen(false)
+      setConfirmId(null)
+      window.setTimeout(() => {
+        if (document.activeElement === document.body) chipRef.current?.focus()
+      }, 0)
     }
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') setOpen(false)
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        /* Keep the Escape from bubbling into a containing Dialog/Menu — only
+           the innermost layer closes per press (the ui Menu primitive's rule). */
+        event.stopPropagation()
+        closePicker(true)
+        return
+      }
+      if (event.key !== 'Tab') return
+      const panel = panelRef.current
+      if (!panel) return
+      const focusable = [...panel.querySelectorAll(FOCUSABLE)]
+      const active = document.activeElement
+      if (focusable.length === 0 || active === panel) {
+        /* Empty states (skeleton / zero datasets) or focus parked on the
+           panel itself: keep focus inside the dialog. */
+        event.preventDefault()
+        ;(focusable[0] ?? panel).focus()
+        return
+      }
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && (active === first || !panel.contains(active))) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && (active === last || !panel.contains(active))) {
+        event.preventDefault()
+        first.focus()
+      }
     }
     document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
@@ -61,12 +135,11 @@ export default function DatasetPicker() {
       document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [open])
+  }, [open, closePicker, focusPanelStart])
 
   const choose = (id) => {
     selectDataset(id)
-    setOpen(false)
-    setConfirmId(null)
+    closePicker(true)
   }
 
   const remove = async (record) => {
@@ -76,6 +149,13 @@ export default function DatasetPicker() {
       setConfirmId(null)
       if (record.dataset_id === datasetId) selectDataset('ames')
       reloadDatasets()
+      // The confirm row unmounts under focus — park it on the panel's first
+      // row while the refreshed list loads.
+      window.setTimeout(() => {
+        if (panelRef.current && !panelRef.current.contains(document.activeElement)) {
+          focusPanelStart()
+        }
+      }, 0)
     } catch (error) {
       if (error?.name === 'AbortError') return
       // 400 (bundled) / 409 (job running) arrive as plain-language ApiErrors.
@@ -93,8 +173,10 @@ export default function DatasetPicker() {
       <button
         type="button"
         className="wf-ds-chip"
+        ref={chipRef}
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
         onClick={() => setOpen((value) => !value)}
         title="Switch the active workflow dataset"
       >
@@ -104,10 +186,25 @@ export default function DatasetPicker() {
       </button>
 
       {open && (
-        <div className="wf-ds-panel" role="dialog" aria-label="Choose the active dataset">
+        <div
+          className="wf-ds-panel"
+          role="dialog"
+          aria-label="Choose the active dataset"
+          id={panelId}
+          ref={panelRef}
+          tabIndex={-1}
+        >
           <div className="wf-ds-head">
             <span className="wf-ds-title">Active dataset</span>
-            {datasets && <span className="wf-ds-count mono">{datasets.length}</span>}
+            <span className="wf-ds-head-side">
+              {datasets && <span className="wf-ds-count mono">{datasets.length}</span>}
+              <IconButton
+                icon="close"
+                label="Close dataset picker"
+                size="sm"
+                onClick={() => closePicker(true)}
+              />
+            </span>
           </div>
 
           {datasetsLoading && (

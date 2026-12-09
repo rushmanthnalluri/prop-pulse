@@ -42,7 +42,9 @@ from backend.app.monitoring.middleware import (
 from backend.app.monitoring.prediction_log import PredictionLogger
 from backend.app.security import (
     SECURITY_HEADERS,
+    ApiKeyAuthMiddleware,
     BodySizeLimitMiddleware,
+    RateLimitMiddleware,
     SecurityHeadersMiddleware,
 )
 from backend.app.services.cluster_service import ClusterService
@@ -267,6 +269,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
 
+    # Opt-in API-key auth and POST rate limiting (off by default — see
+    # docs/API.md "Authentication and rate limiting"). Added before
+    # CORSMiddleware so they run inside it: CORS preflight (OPTIONS, which
+    # never carries X-API-Key) is answered before the key check, and 401/429
+    # responses pass back out through CORS like any other response.
+    app.add_middleware(RateLimitMiddleware, requests_per_minute=settings.rate_limit_rpm)
+    app.add_middleware(ApiKeyAuthMiddleware, api_key=settings.api_key)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,

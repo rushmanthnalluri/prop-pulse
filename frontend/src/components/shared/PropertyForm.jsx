@@ -26,7 +26,9 @@
  * External value injection: `prefill` merges validated URL-param values
  * (the ?neighborhood= handshake generalized to the full payload, SPEC §7.7);
  * `seed` replaces the whole form (Load example / Restore last / Reset).
- * `submitLabel`/`busyLabel` let the host flow name the action (champion
+ * `onValuesChange` mirrors the live values to the host (the Valuation page's
+ * share-link serializer stores them in a ref; the sandbox panel doesn't pass
+ * it). `submitLabel`/`busyLabel` let the host flow name the action (champion
  * "Estimate value" vs sandbox "Predict with sandbox model").
  */
 import { useEffect, useRef, useState } from 'react'
@@ -55,6 +57,7 @@ export default function PropertyForm({
   serverError,
   seed,
   prefill,
+  onValuesChange,
   submitLabel = 'Estimate value',
   busyLabel = 'Estimating…',
 }) {
@@ -63,6 +66,12 @@ export default function PropertyForm({
   const [showSummary, setShowSummary] = useState(false)
   const inputRefs = useRef({})
   const detailsRef = useRef(null)
+
+  // Live-values mirror for the host's share-link serializer: one effect on
+  // the state itself covers user edits, seed fills, and URL prefills alike.
+  useEffect(() => {
+    onValuesChange?.(values)
+  }, [values, onValuesChange])
 
   // Seed fills (example property / restore last / reset): replace everything.
   useEffect(() => {

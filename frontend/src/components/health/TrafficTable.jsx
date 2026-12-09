@@ -15,6 +15,7 @@ import { formatNumber, formatPct } from '../../format'
 import { EmptyState, ErrorState, MetricsSkeleton, PanelSkeleton } from '../StateView'
 import useSortable from '../shared/useSortable'
 import SortHeader from '../shared/SortHeader'
+import { MetricCard } from '../../components/ui'
 
 export default function TrafficTable({ metrics }) {
   const { data, loading, error, reload } = metrics
@@ -62,28 +63,27 @@ export default function TrafficTable({ metrics }) {
     <>
       <div className="health-statband">
         <div className="metrics metrics--3">
-          <div className="metric">
-            <div className="metric-value">{formatNumber(data?.requests_total, 0)}</div>
-            <div className="metric-label">Requests</div>
-            <div className="metric-hint">since process start</div>
-          </div>
-          <div className="metric">
-            <div
-              className={`metric-value${Number.isFinite(errors) && errors > 0 ? ' metric-value--bad' : ''}`}
-            >
-              {formatNumber(data?.errors_total, 0)}
-            </div>
-            <div className="metric-label">Errors (5xx)</div>
-            <div className="metric-hint">counts HTTP 5xx only</div>
-          </div>
-          <div className="metric">
-            <div className="metric-value">
-              {formatNumber(data?.avg_latency_ms, 0)}
-              <span className="health-unit"> ms</span>
-            </div>
-            <div className="metric-label">Avg latency</div>
-            <div className="metric-hint">mean since process start, not a percentile</div>
-          </div>
+          <MetricCard
+            label="Requests"
+            value={formatNumber(data?.requests_total, 0)}
+            context="since process start"
+          />
+          <MetricCard
+            label="Errors (5xx)"
+            value={formatNumber(data?.errors_total, 0)}
+            tone={Number.isFinite(errors) && errors > 0 ? 'bad' : undefined}
+            context="counts HTTP 5xx only"
+          />
+          <MetricCard
+            label="Avg latency"
+            value={
+              <>
+                {formatNumber(data?.avg_latency_ms, 0)}
+                <span className="health-unit"> ms</span>
+              </>
+            }
+            context="mean since process start, not a percentile"
+          />
         </div>
       </div>
 

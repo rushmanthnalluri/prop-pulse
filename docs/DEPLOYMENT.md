@@ -28,6 +28,8 @@ copy it, never commit secrets). Relative paths resolve against the repo root.
 | `DRIFT_PSI_THRESHOLD` | `0.2` | PSI drift threshold honored by `ml.monitoring.drift_check`; the warn threshold is a fixed 0.1 (half of the default — it does not scale with an override) |
 | `CORS_ORIGINS` | `http://localhost:5173,http://localhost:4173,http://localhost:8080` | Comma-separated browser origins allowed by CORS (Vite dev server, Vite preview, compose frontend). Parsed by `Settings.cors_origin_list` |
 | `MLFLOW_ALLOW_FILE_STORE` | `true` | Required by MLflow 3.15 to permit a local file store (SPEC §14). Not consumed by the backend — it exists so bare-metal `mlflow server --backend-store-uri ./mlruns` works after `cp .env.example .env` + sourcing `.env`; `ml/tracking.py` also sets it in-process and the compose `mlflow` service sets it in its own environment |
+| `API_KEY` | *(empty)* | Opt-in shared API key (§6). When set, every request except `GET /health` must send `X-API-Key: <key>` or gets 401; empty disables auth entirely |
+| `RATE_LIMIT_RPM` | `0` | Opt-in per-client-IP limit on POST requests per rolling 60-second window (§6); over-limit requests get 429 + `Retry-After`. 0 disables the limiter. In-process state — assumes a single uvicorn worker (§2) |
 
 ## 2. Local production-style run
 
@@ -156,7 +158,7 @@ noisy.
 
 ## 5. CI pipeline
 
-`.github/workflows/ci.yml` — on push to `main` and on PRs, three jobs:
+`.github/workflows/ci.yml` — on push to `main` and on PRs, four jobs:
 
 1. **python** (ubuntu-latest, Python 3.12): `pip install -r requirements.txt`
    → strict `pip-audit` gate over both `requirements.txt` (one documented,
@@ -165,11 +167,18 @@ noisy.
    backend/tests -q` (unit + API + integration; processed data and champion
    artifacts are committed).
 2. **frontend** (Node 24): `npm ci` when `frontend/package-lock.json` exists,
-   else `npm install` → `npm audit --audit-level=high` gate → `npm run build`.
+   else `npm install` → `npm audit --audit-level=high` gate → ESLint →
+   `npm run build`.
 3. **docker**: `cp .env.example .env` → `docker compose config -q` (base file
    alone) **and** `docker compose -f docker-compose.yml -f docker-compose.alt-ports.yml
-   config -q` (merged alt-ports config) — static validation only; no image
-   builds, no pushes, no secrets.
+   config -q` (merged alt-ports config) — static validation only; no pushes,
+   no secrets.
+4. **docker-build**: builds both images (`docker/backend.Dockerfile`,
+   `docker/frontend.Dockerfile`) and smoke-tests the backend container —
+   runs it and polls `GET /health` until 200 (bounded ~120 s warm-up budget,
+   container logs dumped on failure, always torn down). Builds only; nothing
+   is pushed. This is the executable verification gate for the wave-13
+   two-stage backend Dockerfile (`reports/DOCKER_SLIM.md` §1/§8).
 
 The dev environment pins were verified on Python 3.14 while CI runs 3.12;
 all pinned packages publish cp312 wheels, but the first CI run is the real
@@ -188,6 +197,19 @@ What the repo gives you today — every item is verifiable in-tree:
   ignore on the dev set only) and `npm audit --audit-level=high` for the
   frontend (`.github/workflows/ci.yml`; accepted-risk record:
   `reports/SECURITY.md`).
+- **Opt-in API-key auth (`API_KEY`):** when the key is set,
+  `ApiKeyAuthMiddleware` (`backend/app/security.py`, wired before
+  `CORSMiddleware` so preflight keeps working) requires the `X-API-Key:
+  <key>` header on every request except `GET /health` (kept open for
+  liveness probes); a missing or wrong key gets the same 401 body
+  (constant-time compare — no validity oracle). Empty (the default) is a
+  pure pass-through — the API behaves exactly as before.
+- **Opt-in rate limiting (`RATE_LIMIT_RPM`):** when positive,
+  `RateLimitMiddleware` (same module) enforces a per-client-IP sliding
+  60-second window on POST requests only; over-limit requests get 429 with a
+  `Retry-After` header. 0 (the default) disables it. State is in-process and
+  keyed by the direct peer IP: keep one uvicorn worker (§2), and behind a
+  proxy enforce at the proxy instead (§7).
 - **Non-root backend container:** `docker/backend.Dockerfile` creates a
   system user and drops privileges (`USER appuser`); the runtime-writable
   dirs (`/app/logs`, `/app/reports/drift`) are pre-created and chowned. The
@@ -215,22 +237,41 @@ The service is a development-grade deployment. For production:
 - **Reverse proxy / TLS:** put nginx/Traefik/Caddy in front; terminate TLS,
   route `/` to the frontend and the API paths to uvicorn; drop the published
   ports.
-- **AuthN/AuthZ:** the API is wide open — add an API key or OAuth2/JWT at the
-  proxy or as FastAPI dependencies, and rate-limit the prediction endpoints.
+- **AuthN/AuthZ beyond the built-ins:** the shipped opt-in controls (§6 —
+  `API_KEY` shared-key auth, `RATE_LIMIT_RPM` POST throttling) cover a single
+  trusted client. For real multi-tenant traffic add OAuth2/JWT at the proxy,
+  and move rate limiting to the proxy too — the in-process limiter is keyed
+  by the direct peer IP, so behind a proxy all clients share one budget.
 - **CORS:** `CORS_ORIGINS` is env-driven — restrict it to your real frontend
   domain(s) exactly (drop `allow_credentials` if unused).
 - **Secrets:** keep `.env` out of version control (already gitignored);
   inject config from a secrets manager (Vault, AWS/GCP secret stores) rather
-  than files on disk.
-- **Log management:** rotate `logs/predictions.jsonl` (it grows one JSON line
-  per prediction; the drift check reads the tail, so rotation is safe);
-  ship backend logs to a collector; the drift cron already appends to a
+  than files on disk. If you enable `API_KEY` (§6), source it the same way —
+  never commit it.
+- **Log management:** rotate `logs/predictions.jsonl` with
+  `scripts/rotate_prediction_log.py` — atomic rename to a UTC-stamped
+  archive + pruning (`--max-bytes` default 50 MiB, `--keep` default 5,
+  `--force` to rotate early; exit 0 on rotation or no-op, 2 if the log is
+  locked — safe to re-run on the next tick). The drift check reads the tail,
+  so rotation is safe. Run it on the host (the script is not in the backend
+  image; the log is bind-mounted). Cron example (hourly):
+
+  ```cron
+  17 * * * * cd /opt/proppulse && .venv/bin/python scripts/rotate_prediction_log.py >> /var/log/proppulse-rotate.log 2>&1
+  ```
+
+  Ship backend logs to a collector; the drift cron already appends to a
   logfile — rotate that too.
 - **Process supervision:** systemd/NSSM restart policies on bare metal;
   `restart: unless-stopped` is already set in compose. Keep one uvicorn
   worker (see §2) or externalize the metrics state first.
-- **Image hygiene:** pin base images by digest, run a vulnerability scan on
-  first real build, and keep the non-root user.
+- **Image hygiene:** base images are pinned by digest and the backend image
+  is a two-stage venv build (2026-09-14 — `reports/DOCKER_SLIM.md`); the
+  restructure is statically validated only (no Docker daemon at change
+  time), so run the report's §8 real-build checklist when a daemon is
+  available (CI's `docker-build` job, §5, builds + health-smokes it on every
+  push). Still to do on the first real build: run a vulnerability scan, and
+  keep the non-root user.
 - **Artifact governance:** back up `models/` (it is the registry); promote
   new champions only through `ml.evaluation.evaluate` + human review —
   wire the drift report's `retraining_recommended` flag to an alert, not to

@@ -8,7 +8,7 @@
    Design tokens from styles.css only: hairlines over boxes, the single
    elevation shadow (--shadow-pop) reserved for the dataset dropdown, hovers
    animate color/background/border and the chip chevron's state rotation
-   (--dur-hover).
+   (--dur-hover). Type/spacing ride the DS 2.0 --fs-* and --space-* scales.
    Stage-page styles for WF-F2/F3/F4 sections also live here (single owner
    per package, §8 — those agents append below this header).
    ========================================================================== */
@@ -17,7 +17,7 @@
 
 /* The context strip reads as the page-head meta area, so the stage's own
    page-head tightens up to it (reference rhythm is 44px to the kicker). */
-.wf-shell .page-head { padding-top: 24px; }
+.wf-shell .page-head { padding-top: var(--space-5); }
 
 /* --------------------------------------------------------------------------
    Context strip: mono quiet meta line + the dataset control, with the
@@ -26,7 +26,7 @@
    -------------------------------------------------------------------------- */
 
 .wf-context {
-  padding: 13px 0 12px;
+  padding: var(--space-3) 0;
   border-bottom: 1px solid var(--border);
 }
 .wf-context-top {
@@ -34,15 +34,15 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px 20px;
+  gap: var(--space-2) var(--space-4);
 }
 .wf-context-line {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--space-2);
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   line-height: 1.55;
   color: var(--text-3);
   max-width: 560px;
@@ -61,12 +61,12 @@
 .wf-context-side {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--space-3);
 }
 /* Stage-position tag — orientation meta while the sidebar owns step nav. */
 .wf-context-stage {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-caption);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-3);
@@ -85,7 +85,7 @@
    at-a-glance state strip the sidebar cannot carry.
    -------------------------------------------------------------------------- */
 
-.wf-progress { padding-top: 11px; }
+.wf-progress { padding-top: var(--space-3); }
 .wf-progress-list {
   display: flex;
   gap: 3px;
@@ -99,7 +99,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 24px;
+  height: var(--space-5);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -111,7 +111,7 @@
 }
 .wf-progress-num {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-micro);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
 }
@@ -158,6 +158,41 @@
 }
 
 /* --------------------------------------------------------------------------
+   StagePager — the reference `_pager.html` prev/next at the stage foot. The
+   base pattern (hairline top, dir/label stack) lives in styles.css; these
+   rules add the locked-target read: a lock pill on the direction line and a
+   dimmed label that warms on hover instead of going accent — the link stays
+   navigable (the locked stage is a designed page, never a dead end) but is
+   never mistaken for an available one. Scoped under .wf-shell so they layer
+   over the base pager rules regardless of sheet order.
+   -------------------------------------------------------------------------- */
+
+.wf-shell .pager-dir {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+.wf-shell .pager-next .pager-dir { justify-content: flex-end; }
+
+/* Lock pill — the .step-soon mono-micro status-tag idiom on a hairline. */
+.pager-locktag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 1px 7px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  color: var(--text-3);
+}
+.pager-link--locked .pager-label { color: var(--text-3); }
+.wf-shell .pager-link--locked:hover .pager-label { color: var(--text-2); }
+.pager-link--locked:hover .pager-locktag {
+  border-color: var(--text-3);
+  color: var(--text-2);
+}
+
+/* --------------------------------------------------------------------------
    DatasetPicker — quiet mono chip + floating switcher panel
    -------------------------------------------------------------------------- */
 
@@ -166,13 +201,13 @@
 .wf-ds-chip {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  padding: 5px 11px;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--text-2);
   cursor: pointer;
   transition:
@@ -216,7 +251,7 @@
   right: 0;
   z-index: var(--z-dropdown);
   width: 360px;
-  max-width: calc(100vw - 32px);
+  max-width: calc(100vw - var(--space-6));
   overflow: hidden; /* keep item hovers inside the rounded corners */
   background: var(--elevated);
   border: 1px solid var(--border-strong);
@@ -226,26 +261,38 @@
 
 .wf-ds-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border);
+}
+.wf-ds-head-side {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 .wf-ds-title {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-micro);
   font-weight: 500;
   letter-spacing: 0.11em;
   text-transform: uppercase;
   color: var(--text-3);
 }
-.wf-ds-count { font-size: 11px; color: var(--text-3); }
+.wf-ds-count { font-size: var(--fs-caption); color: var(--text-3); }
 
-.wf-ds-status { padding: 12px 14px; display: grid; gap: 8px; }
+.wf-ds-status { padding: var(--space-3); display: grid; gap: var(--space-2); }
 
 .wf-ds-list { max-height: 320px; overflow-y: auto; }
-.wf-ds-item { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 0; border-top: 1px solid var(--border); }
+.wf-ds-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
 .wf-ds-item:first-child { border-top: none; }
 .wf-ds-item--active {
   background: var(--accent-wash);
@@ -257,12 +304,12 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 10px 14px;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
   background: none;
   border: none;
   font-family: var(--font-ui);
-  font-size: 13px;
+  font-size: var(--fs-card);
   color: var(--text);
   text-align: left;
   cursor: pointer;
@@ -272,29 +319,29 @@
 .wf-ds-choose:focus-visible { box-shadow: inset 0 0 0 1.5px var(--accent); outline: none; }
 .wf-ds-item--active .wf-ds-choose:hover { background: var(--accent-wash); }
 
-.wf-ds-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.wf-ds-row { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .wf-ds-name {
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.wf-ds-meta { font-size: 11px; color: var(--text-3); }
+.wf-ds-meta { font-size: var(--fs-caption); color: var(--text-3); }
 
 .wf-ds-delete {
-  margin-right: 10px;
-  padding: 3px 8px;
+  margin-right: var(--space-3);
+  padding: var(--space-1) var(--space-2);
   background: none;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--danger);
   cursor: pointer;
   transition: border-color var(--dur-hover), background var(--dur-hover);
 }
 .wf-ds-delete:hover {
-  border-color: rgba(211, 107, 98, 0.45);
+  border-color: var(--danger-border);
   background: var(--danger-dim);
 }
 .wf-ds-delete:focus-visible { outline: 1.5px solid var(--danger); outline-offset: 1px; }
@@ -306,20 +353,20 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 10px 14px;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   background: var(--danger-dim);
-  border-top: 1px solid rgba(211, 107, 98, 0.45);
-  font-size: 12.5px;
+  border-top: 1px solid var(--danger-border);
+  font-size: var(--fs-small);
   line-height: 1.5;
   color: var(--text-2);
 }
-.wf-ds-confirm-actions { display: inline-flex; gap: 8px; }
+.wf-ds-confirm-actions { display: inline-flex; gap: var(--space-2); }
 
 .wf-ds-foot {
   border-top: 1px solid var(--border);
-  padding: 9px 14px;
-  font-size: 12.5px;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-small);
 }
 
 /* --------------------------------------------------------------------------
@@ -329,8 +376,8 @@
 .wf-prov {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 11px 15px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   background: linear-gradient(
     180deg,
     rgba(217, 166, 63, 0.08) 0%,
@@ -338,7 +385,7 @@
   );
   border: 1px solid rgba(217, 166, 63, 0.38);
   border-radius: var(--radius-lg);
-  font-size: 12.5px;
+  font-size: var(--fs-small);
   line-height: 1.5;
   color: var(--text-2);
 }
@@ -347,9 +394,9 @@
 .wf-prov-label { display: block; }
 .wf-prov-meta {
   display: block;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--text-3);
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 
 /* Designed locked state (stages 08/09 deep-links): the lock tile echoes the
@@ -361,7 +408,7 @@
   justify-content: center;
   width: 34px;
   height: 34px;
-  margin-bottom: 14px;
+  margin-bottom: var(--space-3);
   background: var(--raised);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
@@ -372,25 +419,42 @@
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 12px 16px;
-  margin-top: 16px;
+  gap: var(--space-3) var(--space-4);
+  margin-top: var(--space-4);
 }
-.wf-locked-tag { display: inline-block; margin-top: 12px; }
-.wf-locked-cta { margin-top: 14px; }
+.wf-locked-tag { display: inline-block; margin-top: var(--space-3); }
+.wf-locked-cta { margin-top: var(--space-4); }
 .wf-locked-actions .wf-locked-tag,
 .wf-locked-actions .wf-locked-cta { margin-top: 0; }
 
 /* --------------------------------------------------------------------------
    Responsive: the context row wraps under the picker on narrow widths; the
-   progress rail's flexed segments shrink evenly, so it never overflows.
+   progress rail's flexed segments shrink evenly, so it never overflows. At
+   ≤640px the strip compacts into three tight rows — sandbox notice / dataset
+   chip / a scrollable pill rail (pills keep a legible 24px floor and the row
+   scrolls sideways instead of crushing them); the "Stage NN / 12" tag drops
+   at this width because every stage's kicker already carries "Stage NN · …".
    -------------------------------------------------------------------------- */
 
 @media (max-width: 640px) {
-  .wf-context { padding: 10px 0; }
-  .wf-context-top { gap: 8px 14px; }
-  .wf-context-side { gap: 10px; }
-  .wf-progress { padding-top: 9px; }
-  .wf-progress-seg { height: 23px; }
+  .wf-context { padding: var(--space-2) 0; }
+  .wf-context-top { gap: var(--space-1) var(--space-3); }
+  /* The full sandbox sentence stays visible (no clamping, no truncation) —
+     the compaction comes from tighter gaps/padding, not smaller copy. */
+  .wf-context-line { gap: var(--space-1); line-height: 1.45; }
+  .wf-context-stage { display: none; }
+  .wf-context-side { gap: var(--space-2); }
+  .wf-shell .page-head { padding-top: var(--space-4); }
+
+  .wf-progress { padding-top: var(--space-2); }
+  .wf-progress-list {
+    overflow-x: auto;
+    scrollbar-width: none; /* the strip stays quiet — no chrome scrollbar */
+  }
+  .wf-progress-list::-webkit-scrollbar { display: none; }
+  .wf-progress-list li { flex: 1 0 24px; min-width: 24px; }
+  .wf-progress-seg { height: 22px; }
+
   .wf-ds-chip-name { max-width: 140px; }
-  .wf-ds-panel { width: min(360px, calc(100vw - 32px)); }
+  .wf-ds-panel { width: min(360px, calc(100vw - var(--space-6))); }
 }

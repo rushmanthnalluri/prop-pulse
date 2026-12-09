@@ -1,0 +1,401 @@
+{
+  "candidate": "linear",
+  "objective": "regression",
+  "status": "done",
+  "trained_at": "2026-09-14T15:33:18+00:00",
+  "train_seconds": 0.502,
+  "n_train": 210,
+  "n_val": 45,
+  "target": "log1p(SalePrice) (ADR-10)",
+  "val_metrics": {
+    "mae": 87052.85682272383,
+    "rmse": 164189.75238442424,
+    "r2": -3.299679488906695,
+    "rmsle": 0.6857524957323029,
+    "rmse_log": 0.6857524957323029,
+    "residual_interval": {
+      "q_low": -0.6382385595864989,
+      "q_high": 0.6461869619666442
+    }
+  },
+  "best_params": {},
+  "cv_best_score": null,
+  "importance": [
+    {
+      "feature": "RoofMatl",
+      "weight": 10.212057320303463
+    },
+    {
+      "feature": "LandSlope",
+      "weight": 5.2209168307473055
+    },
+    {
+      "feature": "GarageCond",
+      "weight": 4.879880081685272
+    },
+    {
+      "feature": "GarageQual",
+      "weight": 3.6795026494461234
+    },
+    {
+      "feature": "GarageType",
+      "weight": 3.6674280139598303
+    },
+    {
+      "feature": "GarageFinish",
+      "weight": 3.2901266343703064
+    },
+    {
+      "feature": "Exterior2nd",
+      "weight": 3.0587873432496253
+    },
+    {
+      "feature": "Neighborhood",
+      "weight": 2.6738461398648177
+    },
+    {
+      "feature": "HouseStyle",
+      "weight": 2.4241948888179428
+    },
+    {
+      "feature": "MSZoning",
+      "weight": 2.4007809943295806
+    },
+    {
+      "feature": "GarageYrBlt",
+      "weight": 2.1137779273184933
+    },
+    {
+      "feature": "Exterior1st",
+      "weight": 1.8717565705241497
+    },
+    {
+      "feature": "Condition2",
+      "weight": 1.8572014349593258
+    },
+    {
+      "feature": "MiscFeature",
+      "weight": 1.7864565131658154
+    },
+    {
+      "feature": "RoofStyle",
+      "weight": 1.7127972476135045
+    },
+    {
+      "feature": "BldgType",
+      "weight": 1.7027795618128465
+    },
+    {
+      "feature": "Functional",
+      "weight": 1.2813338842629964
+    },
+    {
+      "feature": "BsmtFinType2",
+      "weight": 1.23995806808117
+    },
+    {
+      "feature": "Heating",
+      "weight": 1.139641968946327
+    },
+    {
+      "feature": "Fence",
+      "weight": 1.0036383844528383
+    },
+    {
+      "feature": "KitchenQual",
+      "weight": 0.8018246802934996
+    },
+    {
+      "feature": "ExterCond",
+      "weight": 0.7042607725477099
+    },
+    {
+      "feature": "Condition1",
+      "weight": 0.5774711422118726
+    },
+    {
+      "feature": "FireplaceQu",
+      "weight": 0.5458544151693233
+    },
+    {
+      "feature": "Foundation",
+      "weight": 0.495713264281418
+    },
+    {
+      "feature": "PavedDrive",
+      "weight": 0.4691934785506956
+    },
+    {
+      "feature": "BsmtFinType1",
+      "weight": 0.44114868293151605
+    },
+    {
+      "feature": "LandContour",
+      "weight": 0.4407975746651173
+    },
+    {
+      "feature": "Electrical",
+      "weight": 0.3693728149375987
+    },
+    {
+      "feature": "MSSubClass",
+      "weight": 0.3117576727717063
+    },
+    {
+      "feature": "LotConfig",
+      "weight": 0.3084250559361261
+    },
+    {
+      "feature": "BsmtCond",
+      "weight": 0.295906146105493
+    },
+    {
+      "feature": "LotArea",
+      "weight": 0.29493758772390893
+    },
+    {
+      "feature": "MiscVal",
+      "weight": 0.2766017614235523
+    },
+    {
+      "feature": "ExterQual",
+      "weight": 0.2643128676443738
+    },
+    {
+      "feature": "LotShape",
+      "weight": 0.2504574441383942
+    },
+    {
+      "feature": "BsmtQual",
+      "weight": 0.23524743679756663
+    },
+    {
+      "feature": "HeatingQC",
+      "weight": 0.1882592420063125
+    },
+    {
+      "feature": "Alley",
+      "weight": 0.18002338360394798
+    },
+    {
+      "feature": "BsmtExposure",
+      "weight": 0.17269812701856174
+    },
+    {
+      "feature": "bathroom_bedroom_ratio",
+      "weight": 0.16758489639005505
+    },
+    {
+      "feature": "MasVnrType",
+      "weight": 0.12602458510175577
+    },
+    {
+      "feature": "PoolArea",
+      "weight": 0.1148544946435815
+    },
+    {
+      "feature": "BedroomAbvGr",
+      "weight": 0.11333831362694866
+    },
+    {
+      "feature": "GarageArea",
+      "weight": 0.1086199123042085
+    },
+    {
+      "feature": "neighborhood_median_price_per_sqft",
+      "weight": 0.09398652010953537
+    },
+    {
+      "feature": "distance_to_city_center_km",
+      "weight": 0.09328413666800223
+    },
+    {
+      "feature": "property_age",
+      "weight": 0.08619396820698108
+    },
+    {
+      "feature": "YearBuilt",
+      "weight": 0.08594361513884258
+    },
+    {
+      "feature": "EnclosedPorch",
+      "weight": 0.0803379056015432
+    },
+    {
+      "feature": "OverallCond",
+      "weight": 0.07550793612345824
+    },
+    {
+      "feature": "BsmtFullBath",
+      "weight": 0.06907929748118423
+    },
+    {
+      "feature": "total_bath",
+      "weight": 0.05960008680553804
+    },
+    {
+      "feature": "1stFlrSF",
+      "weight": 0.0582493067867712
+    },
+    {
+      "feature": "GrLivArea",
+      "weight": 0.05526553163419612
+    },
+    {
+      "feature": "GarageCars",
+      "weight": 0.04970518764294979
+    },
+    {
+      "feature": "CentralAir",
+      "weight": 0.047697529124920784
+    },
+    {
+      "feature": "KitchenAbvGr",
+      "weight": 0.04621849782165585
+    },
+    {
+      "feature": "TotRmsAbvGrd",
+      "weight": 0.03801376647219315
+    },
+    {
+      "feature": "OpenPorchSF",
+      "weight": 0.03757421933740775
+    },
+    {
+      "feature": "total_sf",
+      "weight": 0.03585280654572016
+    },
+    {
+      "feature": "lat",
+      "weight": 0.0341394510698442
+    },
+    {
+      "feature": "living_area_per_bedroom",
+      "weight": 0.02729855167485991
+    },
+    {
+      "feature": "Fireplaces",
+      "weight": 0.026778646740602166
+    },
+    {
+      "feature": "HalfBath",
+      "weight": 0.023990187416126796
+    },
+    {
+      "feature": "years_since_remod",
+      "weight": 0.023977480095984743
+    },
+    {
+      "feature": "YearRemodAdd",
+      "weight": 0.023680683855935584
+    },
+    {
+      "feature": "LotFrontage",
+      "weight": 0.02138140866038689
+    },
+    {
+      "feature": "3SsnPorch",
+      "weight": 0.019375448452355348
+    },
+    {
+      "feature": "sale_month",
+      "weight": 0.0178133665469897
+    },
+    {
+      "feature": "MoSold",
+      "weight": 0.017813366546925488
+    },
+    {
+      "feature": "MasVnrArea",
+      "weight": 0.017118212241564453
+    },
+    {
+      "feature": "BsmtHalfBath",
+      "weight": 0.016414091339364188
+    },
+    {
+      "feature": "2ndFlrSF",
+      "weight": 0.016040589729862345
+    },
+    {
+      "feature": "PoolQC",
+      "weight": 0.015813639689219176
+    },
+    {
+      "feature": "sale_quarter",
+      "weight": 0.01521967266498242
+    },
+    {
+      "feature": "amenity_count",
+      "weight": 0.01426792154264267
+    },
+    {
+      "feature": "neighborhood_monthly_sale_velocity",
+      "weight": 0.0127892051401296
+    },
+    {
+      "feature": "ScreenPorch",
+      "weight": 0.011813275960384319
+    },
+    {
+      "feature": "OverallQual",
+      "weight": 0.008173612793090188
+    },
+    {
+      "feature": "LowQualFinSF",
+      "weight": 0.00799227081541437
+    },
+    {
+      "feature": "long",
+      "weight": 0.00797328064608642
+    },
+    {
+      "feature": "BsmtFinSF2",
+      "weight": 0.007794562299193864
+    },
+    {
+      "feature": "WoodDeckSF",
+      "weight": 0.007082150856291112
+    },
+    {
+      "feature": "YrSold",
+      "weight": 0.0059302006119342915
+    },
+    {
+      "feature": "sale_year",
+      "weight": 0.005930200611922579
+    },
+    {
+      "feature": "FullBath",
+      "weight": 0.005674502398998402
+    },
+    {
+      "feature": "neighborhood_mean_price",
+      "weight": 0.004190491029475413
+    },
+    {
+      "feature": "BsmtFinSF1",
+      "weight": 0.002761545059300558
+    },
+    {
+      "feature": "neighborhood_median_price",
+      "weight": 0.002474018707798828
+    },
+    {
+      "feature": "TotalBsmtSF",
+      "weight": 0.002199373973237273
+    },
+    {
+      "feature": "BsmtUnfSF",
+      "weight": 0.0019638781160493182
+    },
+    {
+      "feature": "Street",
+      "weight": 4.336808689942018e-14
+    },
+    {
+      "feature": "Utilities",
+      "weight": 5.842548667089886e-15
+    }
+  ]
+}

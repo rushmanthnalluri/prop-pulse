@@ -13,23 +13,24 @@
    zebra/hover come from the shared .table-zebra idiom (styles.css); the
    sticky-header separator is folded into the base .table-sticky rule. The
    sticky first column must stay opaque to cover scrolled-under cells, so its
-   zebra step is the solid equivalent of 2% white over --bg.
+   zebra step is the nearest surface token (the 2%-white-over---bg tint the
+   raw #101211 used to approximate, DS 2.0 token migration).
    -------------------------------------------------------------------------- */
 
-.scroll-68 .table tbody tr:nth-child(even) .sticky-col { background: #101211; }
+.scroll-68 .table tbody tr:nth-child(even) .sticky-col { background: var(--surface); }
 .scroll-68 .table tbody tr:hover .sticky-col { background: var(--raised); }
 
 /* Footnote stack under the stats table: the target's own note (verbatim
    from the payload) + the missing-values cross-link (blueprint §8.4). */
 .wfs-notes {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   margin-top: 14px;
   max-width: 720px;
 }
 
 /* CTA inside the no-numeric-fields empty state. */
-.wfs-empty-cta { margin-top: 16px; }
+.wfs-empty-cta { margin-top: var(--space-4); }
 
 /* --------------------------------------------------------------------------
    Stage 07 — JobStatus live panel (base layout in workflow-train.css; the
@@ -39,9 +40,9 @@
 
 /* Candidate rows: the list bleeds 8px into the panel padding so the hover
    fill and row hairlines span one continuous column. */
-.wf-jobstatus .wf-jobrows { margin: 14px -8px 0; }
+.wf-jobstatus .wf-jobrows { margin: 14px calc(-1 * var(--space-2)) 0; }
 .wf-jobstatus .wf-jobrow {
-  padding: 10px 8px;
+  padding: 10px var(--space-2);
   border-radius: var(--radius-sm);
   transition: background var(--dur-hover);
 }
@@ -85,5 +86,5 @@
 }
 /* Reset the standalone .wf-check negative-margin trick (workflow-train.css)
    inside the cards — the label is the card's content, not a floating row. */
-.wf-trainpanel .wf-candidates .wf-check { margin: 0; padding: 12px; height: 100%; }
+.wf-trainpanel .wf-candidates .wf-check { margin: 0; padding: var(--space-3); height: 100%; }
 .wf-trainpanel .wf-candidates .wf-check:hover { background: none; }

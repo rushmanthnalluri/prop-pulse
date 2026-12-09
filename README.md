@@ -528,18 +528,35 @@ defaults/clamps sale dates to the training-window boundary instead of
 extrapolating calendar features — read estimates as "as if sold within the
 training window".
 
+Wave-13 additions (2026-09-14 — full list in `docs/AGENT_STATUS.md`):
+
+- **Opt-in API auth + rate limiting** (`backend/app/security.py`, off by
+  default): set `API_KEY` to require the `X-API-Key` header on everything
+  except `GET /health` (401 otherwise), and `RATE_LIMIT_RPM` for a per-IP
+  sliding-60s-window limit on POSTs (429 + `Retry-After`) — config and
+  middleware behavior in `docs/DEPLOYMENT.md` §6.
+- **Retraining guardrails** around the drift loop: `python -m
+  ml.monitoring.retrain_guard` — data-quality, cooldown, and
+  champion/challenger promotion gates; recommendation only, never retrains
+  (`reports/RETRAIN_GUARDRAILS.md`).
+- **Richer HPO + nested CV**: `python -m ml.training.hpo` — 2×-budget
+  `RandomizedSearchCV` with train-only nested CV for unbiased comparison
+  estimates; champions untouched (`reports/HPO_NESTED_CV.md`).
+- **Prediction-log rotation**: `scripts/rotate_prediction_log.py` — atomic
+  size-budget rotation of `logs/predictions.jsonl` with archive pruning.
+- **Slimmed backend image**: two-stage, digest-pinned
+  `docker/backend.Dockerfile` (+ digest-pinned frontend bases); real build
+  pending a Docker daemon — checklist in `reports/DOCKER_SLIM.md`.
+- **Valuation print + share**: print/PDF report export and a full-state
+  "copy share link" (whole form serialized into the URL) on the Valuation
+  page.
+
 Planned improvements:
 
 - Adopt **real days-on-market data** (adapter ready: `DOM_PROVIDER=csv` +
   `DOM_CSV_PATH` — `data/README.md`) and **real per-property geocoding**
   (override ready: `data/external/property_geo.csv` — `docs/GEOGRAPHY.md`)
   in place of the two documented fallbacks, then retrain.
-- Richer hyperparameter search (larger budgets, Bayesian HPO) and **nested
-  CV** for unbiased model-comparison estimates.
-- **Retraining guardrails** around the drift loop (cooldowns, champion/
-  challenger promotion gates, data-quality checks before retraining).
-- **Authentication/authorization** on the API and stricter CORS for real
-  deployments (see `docs/DEPLOYMENT.md`).
 
 ## License and data use
 

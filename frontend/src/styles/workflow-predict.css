@@ -12,12 +12,20 @@
    which would let a wide select blow the track out on narrow viewports. */
 .predict-main { min-width: 0; }
 
+/* WebKit-only quirk: a select's longest option label contributes its
+   min-content width to ancestor scroll areas even when width:100% constrains
+   the box — the run select's long labels ("job_id · objective · N candidates
+   · finished …") overflowed a 390px viewport by 221px on stage 09 (chromium
+   and firefox clip the label natively and measure 0). Clipping inside the
+   box stops the propagation; the box itself is unchanged in every engine. */
+.predict-fields .select { overflow: hidden; }
+
 /* Model fieldset: static hint under the run/model selects (reference: the
    "Best model = …" line under the select). */
 .predict-model-hint { display: block; margin-top: 10px; }
 
 /* Simulated-target lead above the form (classification rosters). */
-.predict-sim-lead { margin: 0 0 12px; }
+.predict-sim-lead { margin: 0 0 var(--space-3); }
 
 /* --------------------------------------------------------------------------
    Result aside (§8.10) — .result-panel/.result-kicker/.result-verdict/
@@ -27,10 +35,12 @@
    -------------------------------------------------------------------------- */
 
 /* The regression verdict is a price — numbers render in Plex Mono per the
-   token rule, in plain ink (a magnitude is not a positive/negative call). */
+   token rule, in plain ink (a magnitude is not a positive/negative call).
+   Sits at the display step of the type scale, matching the champion's
+   30px verdict (§8.10). */
 .predict-result .wf-result-price {
   font-family: var(--font-mono);
-  font-size: 28px;
+  font-size: var(--fs-display);
   font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--text);
@@ -40,7 +50,7 @@
 
 /* The ~80% range line under the verdict. */
 .predict-result .wf-result-range {
-  font-size: 12px;
+  font-size: var(--fs-small);
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
@@ -51,7 +61,7 @@
   margin: 0;
   padding-top: 10px;
   border-top: 1px solid var(--border);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--text-3);
 }
 

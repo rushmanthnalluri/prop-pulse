@@ -324,12 +324,38 @@ def _record_path(dataset_id: str) -> Path:
     return upload_dir(dataset_id) / "dataset.json"
 
 
+#: Backoff schedule (seconds) for :func:`replace_with_retry` — ~1.6 s total.
+#: Windows: a concurrent reader (the API's status.json polling, antivirus,
+#: indexer) holding the destination open fails ``os.replace`` with
+#: WinError 5 (``PermissionError``); the rename succeeds once it lets go.
+_REPLACE_BACKOFF_S: tuple[float, ...] = (0.05, 0.1, 0.2, 0.4, 0.8)
+
+
+def replace_with_retry(src: Path, dst: Path) -> None:
+    """``os.replace(src, dst)`` retrying ``PermissionError`` with bounded backoff.
+
+    Keeps the tmp+rename write atomic (the destination is never written
+    directly) while tolerating the transient Windows file-lock race; the last
+    ``PermissionError`` is re-raised once the backoff schedule is exhausted.
+    """
+    delays = iter(_REPLACE_BACKOFF_S)
+    while True:
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            delay = next(delays, None)
+            if delay is None:
+                raise
+            time.sleep(delay)
+
+
 def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
     """Write JSON via a sibling temp file + ``os.replace`` (atomic registry writes)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    replace_with_retry(tmp, path)
 
 
 def _utc_now_iso() -> str:

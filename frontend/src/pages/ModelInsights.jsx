@@ -119,7 +119,7 @@ export default function ModelInsightsPage() {
     confusionTotal(infoData?.classification?.test_metrics?.confusion_matrix) ?? SPLIT_CONTRACT.test
 
   return (
-    <>
+    <div className="insights-page">
       <header className="page-head">
         <p className="kicker">Model Insights</p>
         <h1 className="page-title">Can you trust the numbers?</h1>
@@ -316,6 +316,6 @@ export default function ModelInsightsPage() {
           Model health
         </Link>
       </section>
-    </>
+    </div>
   )
 }

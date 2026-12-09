@@ -1,0 +1,35 @@
+{
+  "job_id": "job_f1e93402",
+  "dataset_id": "ds_34434557",
+  "objective": "regression",
+  "status": "done",
+  "progress": {
+    "done": 1,
+    "total": 1,
+    "current": null,
+    "elapsed_s": 1.387
+  },
+  "results": {
+    "linear": {
+      "status": "done",
+      "val_metrics": {
+        "mae": 87052.85682272383,
+        "rmse": 164189.75238442424,
+        "r2": -3.299679488906695,
+        "rmsle": 0.6857524957323029,
+        "rmse_log": 0.6857524957323029,
+        "residual_interval": {
+          "q_low": -0.6382385595864989,
+          "q_high": 0.6461869619666442
+        }
+      },
+      "best_params": {},
+      "cv_best_score": null,
+      "train_seconds": 0.502
+    }
+  },
+  "error": null,
+  "created_at": "2026-09-14T15:33:17+00:00",
+  "finished_at": "2026-09-14T15:33:18+00:00",
+  "prepare_fingerprint": "838604166fd9f683ad1835eedb9c60ebc0a33ea6"
+}

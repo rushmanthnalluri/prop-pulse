@@ -2,8 +2,12 @@
    Model Insights page — page-scoped styles, in the reference's evaluation
    language (blueprint §8.9). Imported by pages/ModelInsights.jsx AFTER
    styles.css; pages/NotFound.jsx also imports it (for the .not-found block
-   at the end). Tokens from styles.css only; hairlines over boxes; nothing
-   below 10px (canonical floor: .field-error in styles.css).
+   at the end). Type and rhythm resolve the styles.css scales (--fs-* /
+   --space-*); hairlines over boxes; nothing below 10px (canonical floor:
+   .field-error in styles.css). Data numerals keep their own off-ladder
+   scale — the same policy the global .metric-value declares. Rules that
+   touch shared classes hang off the .insights-page root so they never leak
+   into sibling pages.
    Note: the shared components/ConfusionMatrix.jsx modifiers
    (.cm-grid--totals / .insights-cm*) live in styles/confusion-matrix.css,
    imported by every page that renders the component. Keep the names.
@@ -15,8 +19,15 @@
 /* First-load skeleton stack for the /model/info group. */
 .insights-sk {
   display: grid;
-  gap: 20px;
-  padding: 36px 0;
+  gap: var(--space-5);
+  padding: var(--space-7) 0;
+}
+
+/* Section heads get one rhythm step more air than the global 20px — the
+   trust story's beats read as distinct chapters (headline → champions →
+   evidence → drivers → method → caveats). */
+.insights-page .section-head {
+  margin-bottom: var(--space-5);
 }
 
 /* --------------------------------------------------------------------------
@@ -29,7 +40,7 @@
 .insights-headline {
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
-  padding: 22px 0;
+  padding: var(--space-5) 0;
 }
 
 /* Supporting figures step back one size so the focal numeral owns the strip. */
@@ -43,14 +54,14 @@
 
 /* One focal metric per strip: the selection metric carries the verdict —
    a larger amber numeral on a whisper of accent wash that bleeds into the
-   strip's padding without growing it (negative margins keep the grid track
-   sized to the content, and stay well inside the page gutters at every
-   breakpoint: 40px/24px/18px vs the 16px bleed). */
+   strip's padding without growing it (negative margins mirror the padding
+   exactly, keep the grid track sized to the content, and stay well inside
+   the page gutters at every breakpoint: 40px/24px/18px vs the 16px bleed). */
 .insights-headline .metric--focal {
   background: linear-gradient(180deg, var(--accent-wash), rgba(217, 166, 63, 0) 90%);
   border-radius: var(--radius);
-  padding: 12px 20px 12px 16px;
-  margin: -12px 0 -12px -16px;
+  padding: var(--space-3) 20px var(--space-3) var(--space-4);
+  margin: calc(-1 * var(--space-3)) 0 calc(-1 * var(--space-3)) calc(-1 * var(--space-4));
 }
 
 .insights-headline .metric--focal .metric-value {
@@ -78,7 +89,7 @@
 /* The mono model tag is an identifier, not part of the title sentence —
    lighter ink and weight than the label it follows. */
 .insights-champions .panel-title .mono {
-  font-size: 12px;
+  font-size: var(--fs-small);
   font-weight: 400;
   color: var(--text-2);
 }
@@ -101,16 +112,16 @@
    the inter-metric hairlines come out and the value drops one step (20px)
    from the standard 23px — the panel edge already provides the framing. */
 .insights-champion-stats {
-  padding: 0 0 4px;
+  padding: 0 0 var(--space-1);
 }
 
 .insights-champion-stats .metric {
-  padding-right: 12px;
+  padding-right: var(--space-3);
 }
 
 .insights-champion-stats .metric + .metric {
   border-left: none;
-  padding-left: 12px;
+  padding-left: var(--space-3);
 }
 
 .insights-stat {
@@ -120,8 +131,8 @@
 /* The caveat separates from the stats on a hairline — facts above, the
    honest note below. */
 .insights-panel-note {
-  margin-top: 14px;
-  padding-top: 12px;
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
   border-top: 1px solid var(--border);
 }
 
@@ -160,14 +171,14 @@
 .insights-metric-hint {
   display: block;
   font-weight: 400;
-  font-size: 11.5px;
+  font-size: var(--fs-caption);
   line-height: 1.45;
   color: var(--text-3);
   margin-top: 2px;
 }
 
 .insights-table-note {
-  margin-top: 12px;
+  margin-top: var(--space-3);
   max-width: 640px;
 }
 
@@ -185,9 +196,9 @@
 .insights-bootstrap-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 40px;
-  margin-top: 12px;
-  padding: 12px 0;
+  gap: var(--space-3) var(--space-7);
+  margin-top: var(--space-3);
+  padding: var(--space-3) 0;
   border-top: 1px solid rgba(217, 166, 63, 0.18);
   border-bottom: 1px solid rgba(217, 166, 63, 0.18);
 }
@@ -201,7 +212,7 @@
 
 .insights-bootstrap-stat-value {
   font-family: var(--font-mono);
-  font-size: 15px;
+  font-size: var(--fs-section);
   font-weight: 600;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
@@ -211,13 +222,13 @@
 
 .insights-bootstrap-stat-label {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-caption);
   letter-spacing: 0.03em;
   color: var(--text-3);
 }
 
 .insights-bootstrap-body {
-  margin-top: 12px;
+  margin-top: var(--space-3);
   line-height: 1.6;
 }
 
@@ -232,10 +243,10 @@
 /* The "how to read it" paragraph separates from the numbers on a faint
    amber hairline — verdict, then figures, then interpretation. */
 .insights-bootstrap-explainer {
-  margin-top: 10px;
-  padding-top: 10px;
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
   border-top: 1px solid rgba(217, 166, 63, 0.18);
-  font-size: 12.5px;
+  font-size: var(--fs-small);
   line-height: 1.55;
   color: var(--text-3);
 }
@@ -250,8 +261,8 @@
 .insights-cm-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 20px;
-  margin-top: 20px;
+  gap: var(--space-5);
+  margin-top: var(--space-5);
 }
 
 /* --------------------------------------------------------------------------
@@ -274,11 +285,11 @@
   grid-template-columns: 30px 190px 1fr 64px;
   gap: 18px;
   align-items: end;
-  padding: 0 8px 7px;
-  margin: 0 -8px;
+  padding: 0 var(--space-2) 7px;
+  margin: 0 calc(-1 * var(--space-2));
   border-bottom: 1px solid var(--border-strong);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--text-3);
@@ -296,14 +307,14 @@
 
 .driver-rank {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
 
 .insights-drivers .driver-row {
-  padding: 10px 8px;
-  margin: 0 -8px;
+  padding: var(--space-3) var(--space-2);
+  margin: 0 calc(-1 * var(--space-2));
   border-radius: var(--radius);
   transition: background var(--dur-hover);
 }
@@ -323,7 +334,7 @@
 }
 
 .insights-drivers-note {
-  margin-top: 14px;
+  margin-top: var(--space-4);
   max-width: 640px;
 }
 
@@ -332,10 +343,10 @@
 .insights-cm-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 18px;
-  margin: 12px 0 0;
+  gap: 6px var(--space-4);
+  margin: var(--space-3) 0 0;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-caption);
   letter-spacing: 0.04em;
   color: var(--text-2);
 }
@@ -380,34 +391,35 @@
    the global row-item's unused `auto` track, and give the steps air. */
 .insights-prose .row-item {
   grid-template-columns: 40px 1fr;
-  padding: 17px 0;
+  padding: var(--space-4) 0;
 }
 
 /* Step numerals ride the accent like the nav's active step numbers. */
 .insights-prose .row-index {
-  font-size: 12.5px;
+  font-size: var(--fs-small);
   color: var(--accent);
 }
 
-/* Long-form reading measure: the narrative steps run one ink step brighter
-   and one size up from the global row-body microcopy, with an open leading. */
+/* Long-form reading measure: the narrative steps run one ladder step up
+   from the global row-body microcopy (body over small, section over body),
+   with an open leading. */
 .insights-prose .row-body strong {
-  font-size: 14px;
+  font-size: var(--fs-section);
 }
 
 .insights-prose .row-body span {
-  font-size: 13px;
+  font-size: var(--fs-body);
   color: var(--text-2);
   line-height: 1.65;
 }
 
 .insights-rationale {
-  margin: 24px 0 0;
-  padding: 14px 18px;
+  margin: var(--space-5) 0 0;
+  padding: var(--space-4);
   border-left: 2px solid var(--accent);
   background: var(--accent-wash);
   border-radius: 0 var(--radius) var(--radius) 0;
-  font-size: 13px;
+  font-size: var(--fs-body);
   line-height: 1.6;
   color: var(--text-2);
   white-space: pre-line;
@@ -416,7 +428,7 @@
 .insights-rationale-label {
   display: block;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--text-3);
@@ -426,10 +438,10 @@
 /* The sealed-set honesty line — the evaluation page's closing statement,
    set apart on a hairline. */
 .insights-sealed-line {
-  margin-top: 24px;
-  padding-top: 16px;
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
   border-top: 1px solid var(--border);
-  font-size: 13px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--text);
 }
@@ -440,7 +452,7 @@
 
 .insights-disclosures {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
 }
 
 /* Same honesty-banner family as the bootstrap note: 2px amber leading edge. */
@@ -450,11 +462,11 @@
 
 .insights-not-shown li {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: baseline;
-  padding: 12px 0;
+  padding: var(--space-3) 0;
   border-top: 1px solid var(--border);
-  font-size: 12.5px;
+  font-size: var(--fs-small);
   line-height: 1.55;
   color: var(--text-2);
 }
@@ -473,7 +485,7 @@
 /* Closing CTA row (no dead ends) — primary then secondary, left-aligned. */
 .insights-cta {
   display: flex;
-  gap: 10px;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 
@@ -490,9 +502,9 @@
 
 /* The attempted path, verbatim — mono microcopy under the description. */
 .not-found-path {
-  font-size: 12.5px;
+  font-size: var(--fs-small);
   color: var(--text-3);
-  margin: -14px 0 24px;
+  margin: -14px 0 var(--space-5);
 }
 
 .not-found-path .mono {
@@ -504,17 +516,17 @@
 /* Recovery list — hairline link rows in the pipeline-list idiom, so the
    dead end routes somewhere useful. */
 .not-found-nav {
-  margin-top: 40px;
+  margin-top: var(--space-7);
   max-width: 520px;
 }
 
 .not-found-nav-kicker {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.11em;
   text-transform: uppercase;
   color: var(--text-3);
-  margin: 0 0 10px;
+  margin: 0 0 var(--space-3);
 }
 
 .not-found-links {
@@ -524,8 +536,8 @@
 .not-found-link {
   display: flex;
   align-items: baseline;
-  gap: 14px;
-  padding: 11px 6px;
+  gap: var(--space-4);
+  padding: var(--space-3) 6px;
   margin: 0 -6px;
   border-bottom: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -537,7 +549,7 @@
 }
 
 .not-found-link-label {
-  font-size: 13.5px;
+  font-size: var(--fs-body);
   font-weight: 500;
   letter-spacing: -0.01em;
   color: var(--text);
@@ -550,13 +562,13 @@
 
 .not-found-link-note {
   flex: 1;
-  font-size: 12.5px;
+  font-size: var(--fs-small);
   color: var(--text-3);
 }
 
 .not-found-link-arrow {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-small);
   color: var(--text-3);
   transition: color var(--dur-hover);
 }
@@ -610,21 +622,21 @@
   }
   .driver-row.driver-row--numbered {
     grid-template-columns: 24px 96px 1fr 46px;
-    gap: 12px;
+    gap: var(--space-3);
   }
   /* The ledger head follows the row tracks exactly. */
   .insights-drivers-head {
     grid-template-columns: 24px 96px 1fr 46px;
-    gap: 12px;
+    gap: var(--space-3);
   }
   .insights-headline {
-    padding: 18px 0;
+    padding: var(--space-4) 0;
   }
   /* The focal metric takes a full-width row above the 2-col supports… */
   .insights-headline .metric--focal {
     grid-column: 1 / -1;
-    padding: 10px 16px 10px 12px;
-    margin: -10px 0 0 -12px;
+    padding: 10px var(--space-4) 10px var(--space-3);
+    margin: -10px 0 0 calc(-1 * var(--space-3));
   }
   /* …which re-deals the hairline dividers: row-leading cells flush, only the
      second column keeps its rule (overrides the global even-child tier). */
@@ -635,11 +647,18 @@
   }
   .insights-headline .metric:nth-child(3) {
     border-left: 1px solid var(--border);
-    padding-left: 20px;
+    padding-left: var(--space-5);
   }
 }
 
 @media (max-width: 520px) {
+  /* Phone tier: the two-part section head wraps as a unit — the note drops
+     under the title instead of both squeezing into cramped side-by-side
+     columns (same fix as the other page sheets). */
+  .insights-page .section-head {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
   .cm-grid.cm-grid--totals {
     grid-template-columns: 78px repeat(3, 1fr);
   }

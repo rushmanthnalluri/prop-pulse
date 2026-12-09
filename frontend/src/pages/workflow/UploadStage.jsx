@@ -25,6 +25,7 @@ import { useApi } from '../../api/useApi'
 import { formatNumber } from '../../format'
 import { useToast } from '../../components/Toast'
 import { ErrorState, PanelSkeleton } from '../../components/StateView'
+import { MetricCard } from '../../components/ui'
 import BusyButton from '../../components/shared/BusyButton'
 import UploadDropzone from '../../components/workflow/UploadDropzone'
 import ValidationReport from '../../components/workflow/ValidationReport'
@@ -152,22 +153,13 @@ function LoadedPanel() {
       {profile.data && (
         <>
           <div className="metrics grid-3 mb-32">
-            <div className="metric">
-              <span className="metric-value">{formatNumber(profile.data.n_rows, 0)}</span>
-              <span className="metric-label">Rows</span>
-            </div>
-            <div className="metric">
-              <span className="metric-value">{formatNumber(profile.data.n_cols, 0)}</span>
-              <span className="metric-label">Columns</span>
-            </div>
-            <div className="metric">
-              <span
-                className={`metric-value${profile.data.total_missing_cells > 0 ? ' text-danger' : ''}`}
-              >
-                {formatNumber(profile.data.total_missing_cells, 0)}
-              </span>
-              <span className="metric-label">Missing values</span>
-            </div>
+            <MetricCard label="Rows" value={formatNumber(profile.data.n_rows, 0)} />
+            <MetricCard label="Columns" value={formatNumber(profile.data.n_cols, 0)} />
+            <MetricCard
+              label="Missing values"
+              value={formatNumber(profile.data.total_missing_cells, 0)}
+              tone={profile.data.total_missing_cells > 0 ? 'bad' : undefined}
+            />
           </div>
           {bundled && (
             <p className="note note-offset">

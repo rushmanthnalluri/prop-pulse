@@ -19,6 +19,15 @@
    filled track up to the thumb with a glanceable value chip per lever, the
    micro-market label wears its cluster-palette swatch (one hue per cluster
    product-wide), and the pinned-delta figure gets a directional arrow.
+
+   2.0 pass: type/spacing migrated onto the --fs-*/--space-* scales (off-scale
+   leftovers are the deliberate exceptions: the 40px hero figure, 1–9px
+   hairline/glyph offsets, and dense-grid column widths); rail skeletons step
+   up to --surface-elevated + a hairline (the --raised block was near-
+   invisible on the --bg backdrop); the band-scale mid label stacks above the
+   low/high labels ≤430px; the form column tail-sticks on desktop so long
+   result rails no longer leave a ~1000px void under it (--form-stick-top is
+   measured in Valuation.jsx); the submit row stacks full-width ≤520px.
    ========================================================================== */
 
 /* Layout: the shared .predict-grid (1.25fr/0.75fr, gap 36px, one column
@@ -33,7 +42,7 @@
 .valuation-rail {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
 }
 /* Rail panels pick up the chart-card idiom: the hairline deepens on hover —
    quiet feedback that reads the surface as one unit. */
@@ -43,10 +52,18 @@
 .valuation-rail .panel:hover {
   border-color: var(--border-strong);
 }
+/* Loading blocks: the base .skeleton is a flat --raised fill — one step off
+   the --bg backdrop, it read as a hole in the page at a glance. Bump within
+   the token ramp (--surface-elevated) and add the hairline so the pending
+   panels hold the rail's shape while they load. */
+.valuation-rail .skeleton {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+}
 .rail-stack {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
   min-width: 0; /* same shrink allowance inside the rail (flex item of it) */
   /* Fade BOTH ways: the transition lives here permanently so un-dimming
      eases back too (the shared .dim-stale only carries it while applied). */
@@ -58,8 +75,16 @@
 .rail-error-note {
   display: block;
   margin-top: 6px;
-  font-size: 12.5px;
+  font-size: var(--fs-small);
   color: var(--text-2);
+}
+/* Rail action row (Copy share link + Print / save as PDF): quiet secondaries
+   right-aligned above the estimate panel; drops out with the grid in print. */
+.rail-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
 }
 .rail-empty-actions {
   margin-top: 2px;
@@ -83,30 +108,30 @@
 .restore-bar {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: inset 2px 0 0 var(--accent);
   padding: 10px 14px;
-  margin-bottom: 16px;
+  margin-bottom: var(--space-4);
 }
 .restore-text {
   flex: 1;
   min-width: 180px;
-  font-size: 12.5px;
+  font-size: var(--fs-small);
   color: var(--text-2);
 }
 .restore-summary {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--fs-caption);
   color: var(--text-3);
 }
 .restore-dismiss {
   background: none;
   border: none;
   padding: 2px 6px;
-  font-size: 15px;
+  font-size: var(--fs-section);
   line-height: 1.2;
   color: var(--text-3);
   cursor: pointer;
@@ -123,7 +148,13 @@
    The fieldset hairline deepens on hover and turns amber while one of its
    controls holds focus — the active group reads at a glance in a long form. */
 .valuation-form .alert {
-  margin-bottom: 16px;
+  margin-bottom: var(--space-4);
+}
+/* Section rhythm on the scale: the shared fieldset margin is already
+   --space-4; the fields grid tightens its 14px row-gap onto the 16px token
+   so every in-section gap is the same step. */
+.valuation-form .predict-fields {
+  gap: var(--space-4);
 }
 .valuation-form .predict-fieldset {
   transition: border-color var(--dur-hover);
@@ -170,7 +201,7 @@
 /* Warn-not-block tier (SPEC §5.2.1): pre-announces reduced confidence. */
 .field-warn {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--warn);
 }
 /* Error/warn messages lead with a small glyph (icon + text — the state never
@@ -191,7 +222,7 @@
    exception instead of peppering every required label with an asterisk. */
 .field-tag {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-micro);
   font-weight: 400;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -208,7 +239,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin-top: 8px;
+  margin-top: var(--space-2);
 }
 .summary-issue {
   display: block;
@@ -218,7 +249,7 @@
   color: var(--text-2);
   background: none;
   border: none;
-  padding: 4px 6px;
+  padding: var(--space-1) 6px;
   border-radius: var(--radius-sm);
   cursor: pointer;
   /* Reads as the jump-link it is at rest, not only on hover. */
@@ -236,26 +267,44 @@
   flex-direction: row;
   align-items: center;
   gap: 10px;
-  padding-top: 24px; /* aligns the checkbox with the labeled inputs */
+  padding-top: var(--space-5); /* aligns the checkbox with the labeled inputs */
 }
 .adv-intro {
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 /* Advanced override groups separate on a hairline instead of whitespace
    alone — five titled groups in one <details> need the extra structure. */
 .adv-group + .adv-group {
-  margin-top: 16px;
-  padding-top: 16px;
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
   border-top: 1px solid var(--border);
 }
 .adv-group-title {
   display: block;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--text-3);
   margin-bottom: 10px;
+}
+
+/* Form column on long results (2.0): with a filled rail the grid row runs
+   ~3200px tall while the form ends near ~1100px — the column below it read
+   as a ~1000px void. Tail-stick the form: once its bottom edge would scroll
+   past the viewport bottom it pins, so the last fieldset + submit row stay
+   in view while the rail scrolls on. An element's own bottom edge can't be
+   a sticky inset in pure CSS (insets resolve against the containing block,
+   never the element), so Valuation.jsx measures the offset and sets
+   --form-stick-top inline; the --space-5 fallback is a plain top-stick when
+   JS is unavailable. Scoped to the valuation grid — the workflow sandbox
+   shares .predict-grid + form.valuation-form and keeps its own layout. */
+@media (min-width: 821px) {
+  .valuation-grid > form.valuation-form {
+    position: sticky;
+    top: var(--form-stick-top, var(--space-5));
+    align-self: start; /* grid stretch would zero the sticky slack */
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -284,7 +333,7 @@
      paint over the pinned panel mid-scroll. Small numeric — in-component
      stacking stays well under the global --z-* layers. */
   position: sticky;
-  top: 24px;
+  top: var(--space-5);
   z-index: 5;
 }
 /* The verdict is a price figure: numbers stay Plex Mono tabular in neutral
@@ -293,7 +342,9 @@
   font-family: var(--font-mono);
   /* apple-design type-first: the estimate is the page's one big number —
      heavy weight + tighter tracking than the 30px/600 base (.result-verdict
-     stays the generic verdict text; only the price figure scales up). */
+     stays the generic verdict text; only the price figure scales up). The
+     40px step is a deliberate off-scale hero numeral (like the 24px metric
+     numerals in styles.css), not a type-scale miss. */
   font-size: 40px;
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -310,7 +361,7 @@
    runs kicker → figure → caption without a competing mid-weight. */
 .result-verdict-label {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-3);
@@ -322,7 +373,7 @@
   height: 10px;
   border-radius: 5px;
   box-shadow: inset 0 0 0 1px var(--border);
-  margin: 20px 4px 8px; /* top room for the marker cap (rides −14px up) */
+  margin: 20px var(--space-1) var(--space-2); /* top room for the marker cap (rides −14px up) */
 }
 .result-band .band-fill {
   border-radius: 4px;
@@ -351,6 +402,20 @@
 .band-scale .band-scale-mid {
   color: var(--accent);
 }
+/* ≤430px the "estimate $X" mid label crowds the low/high labels off the
+   track ends — stack it on its own line above them (text and span count
+   unchanged; e2e reads all three). */
+@media (max-width: 430px) {
+  .result-band .band-scale {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .result-band .band-scale-mid {
+    order: -1;
+    flex-basis: 100%;
+    text-align: center;
+  }
+}
 .result-track {
   position: relative; /* anchor for the threshold tick */
 }
@@ -371,17 +436,17 @@
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 .result-prob-title {
-  font-size: 12.5px;
+  font-size: var(--fs-small);
   font-weight: 500;
   color: var(--text);
 }
 /* The base .result-meta carries no margin — without this the mono figures
    sat flush against the track. */
 .result-prob .result-meta {
-  margin-top: 8px;
+  margin-top: var(--space-2);
 }
 .result-fact-cap {
   text-transform: capitalize;
@@ -393,16 +458,16 @@
 /* ConfidenceNote trust badge, separated by a hairline. */
 .hero-confidence {
   border-top: 1px solid var(--border);
-  padding-top: 12px;
+  padding-top: var(--space-3);
 }
 .hero-confidence-reasons {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-top: 8px;
+  margin-top: var(--space-2);
 }
 .hero-confidence-mae {
-  margin-top: 8px;
+  margin-top: var(--space-2);
 }
 
 /* Pinned-estimate comparison (mission §42): the empty state is one quiet
@@ -412,19 +477,19 @@
 .pin-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 .pin-hint {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-caption);
   color: var(--text-3);
 }
 .compare-summary {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--fs-caption);
   color: var(--text-3);
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 /* The delta is the panel's headline figure — mono semibold, with a
    directional arrow beside the signed text (the sign stays in the copy; the
@@ -443,7 +508,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  margin-top: 12px;
+  margin-top: var(--space-3);
 }
 
 /* Factor bars: up = accent, down = danger (SPEC §2.1 semantics). The value
@@ -455,12 +520,12 @@
   background: var(--danger);
 }
 .factor-list {
-  gap: 4px;
+  gap: var(--space-1);
 }
 .factor-row {
   grid-template-columns: 150px 1fr 56px;
-  padding: 6px 8px;
-  margin: 0 -8px;
+  padding: 6px var(--space-2);
+  margin: 0 calc(-1 * var(--space-2));
   border-radius: var(--radius);
   transition: background var(--dur-hover);
 }
@@ -486,7 +551,7 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 15px;
+  font-size: var(--fs-section);
   font-weight: 600;
   letter-spacing: -0.01em;
   text-transform: capitalize;
@@ -546,7 +611,7 @@
   cursor: pointer;
   color: var(--text-3);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   padding: 2px 6px;
   border-radius: var(--radius-sm);
   transition: color var(--dur-hover), background var(--dur-hover);
@@ -578,13 +643,13 @@
   display: grid;
   grid-template-columns: minmax(96px, 124px) repeat(2, minmax(70px, auto));
   justify-content: start;
-  gap: 5px 12px;
-  font-size: 12px;
-  padding: 8px 0;
+  gap: 5px var(--space-3);
+  font-size: var(--fs-small);
+  padding: var(--space-2) 0;
 }
 .cmp-head {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--text-3);
@@ -613,7 +678,7 @@
   gap: 0;
 }
 .lever {
-  padding: 12px 0;
+  padding: var(--space-3) 0;
 }
 .lever:first-child {
   padding-top: 2px;
@@ -631,12 +696,12 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 12px;
+  gap: var(--space-3);
   margin-bottom: 6px;
 }
 .lever-value {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-small);
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -671,10 +736,10 @@
 }
 .lever-input {
   padding: 6px 9px;
-  font-size: 12px;
+  font-size: var(--fs-small);
 }
 .lever-retry {
-  padding: 3px 8px;
+  padding: 3px var(--space-2);
 }
 /* Delta colors outside table scope (the scenario kv list). */
 .kv dd.pos {
@@ -688,11 +753,11 @@
    the rail's colophon rather than a stray note. */
 .provenance {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--fs-caption);
   color: var(--text-3);
   line-height: 1.6;
   border-top: 1px solid var(--border);
-  padding-top: 12px;
+  padding-top: var(--space-3);
 }
 
 /* Small spacing helpers for the rail panels (mt-6/mt-12/mt-16 now live as
@@ -717,11 +782,17 @@
 }
 
 @media (max-width: 520px) {
+  /* The three-action row wrapped 2+1 at phone width — stack all three
+     full-width instead so the primary action keeps the top slot and every
+     target stays thumb-sized. */
+  .submit-row .btn {
+    flex: 1 1 100%;
+  }
   /* Same compact-left logic, tighter: keeps the comp-vs-subject columns
      inside the ~290px visible stretch of the phone-sized table scroll. */
   .cmp {
     grid-template-columns: minmax(84px, 104px) repeat(2, minmax(60px, auto));
-    gap: 4px 8px;
-    font-size: 11.5px;
+    gap: var(--space-1) var(--space-2);
+    font-size: var(--fs-caption);
   }
 }

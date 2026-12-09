@@ -93,3 +93,35 @@ objections + blocker resolved. **RELEASE: v1.1.0 — see `FINAL-RELEASE.md`.**
 (4 spec files, Chromium headless) incl. the 12-test guided-workflow journey; champion artifacts/mlruns/prediction-log
 isolation proven by test; frontend build clean (entry ~373 kB gzip ~117 kB), lint 0 errors. Workbench trains sandboxed
 user models under `models/workflow/` only — champions and the five product pages untouched.
+
+---
+
+## Wave 13 (2026-09-14): API hardening, MLOps tooling, image slimming, valuation print/share
+
+| Wave | Agent | Scope | Status |
+|---|---|---|---|
+| 13 | api-security | opt-in `ApiKeyAuthMiddleware` (`API_KEY` → `X-API-Key` header, 401, `GET /health` exempt) + `RateLimitMiddleware` (`RATE_LIMIT_RPM`, per-IP sliding 60 s window on POSTs, 429 + `Retry-After`) in `backend/app/security.py`, wired before `CORSMiddleware`; tests in `backend/tests/test_security.py` | done |
+| 13 | retrain-guardrails | `ml/monitoring/retrain_guard.py` + CLI — data-quality, cooldown, and champion/challenger promotion gates over the drift loop (recommendation only); `reports/RETRAIN_GUARDRAILS.md` | done |
+| 13 | hpo-nested-cv | `ml/training/hpo.py` + CLI — 2×-budget `RandomizedSearchCV` + train-only nested CV; champions untouched; `reports/HPO_NESTED_CV.md` | done |
+| 13 | log-rotation | `scripts/rotate_prediction_log.py` — atomic size-budget rotation + archive pruning of `logs/predictions.jsonl`; `tests/scripts/test_rotate_prediction_log.py` | done |
+| 13 | docker-slim | two-stage digest-pinned `docker/backend.Dockerfile` + digest-pinned frontend base images; static validation only (no Docker daemon) — `reports/DOCKER_SLIM.md` | done (real build pending a daemon) |
+| 13 | valuation-print-share | print/PDF export (`PrintReport.jsx`, `styles/print.css`) + full-state "copy share link" (`shareLink.js`, legacy `?neighborhood=` prefill preserved) on the Valuation page | done |
+| 13 | e2e finish (parallel) | new `share-print.spec.js`, `hardening-a11y.spec.js`, `hardening-responsive.spec.js`; multi-browser Playwright projects (chromium gate + firefox/webkit); refreshed screenshots | done (Playwright run not re-verified by QA lead) |
+| 13 | api-docs-client finish (parallel) | `docs/API.md` "Authentication and rate limiting" section; frontend `VITE_API_KEY` support (`X-API-Key` header + plain-language 401 in `frontend/src/api/client.js`) | done (browser behavior not re-verified by QA lead) |
+| 13 | integration-qa-docs (lead) | full pytest verification, live smoke (default + auth/rate-limit), reconciliation of README / `docs/DEPLOYMENT.md` / `docs/AGENT_STATUS.md` / `docker/README.md` | done — this entry |
+
+**Verified by the QA lead (2026-09-14, this machine):**
+
+- `pytest tests backend/tests -q`: **518 passed, 0 failed** (348 root + 170 backend; 144.20 s) on a quiet machine.
+  A first attempt run concurrently with the smoke-test server returned 508 passed + 10 errors, all in
+  `backend/tests/test_workflow_journey_upload.py` — a load-sensitive Windows file-lock race in the pre-existing
+  `ml/workflow/train_job.py` atomic `status.json` rewrite (`os.replace` → WinError 5 when a concurrent reader
+  holds the file). Reproduced only under concurrent load; the single test passes alone (17.6 s) and the quiet
+  full re-run is all green. Not a wave-13 seam — none of the failing files were touched by wave 13.
+- Live smoke (uvicorn :8123, default env): `POST /predict` 200 (full bundle — estimated_price 158073.93,
+  price_range, sale_probability 0.1771, micro_market, 5 SHAP top_price_factors, market_position, confidence),
+  `POST /market/comps` 200 (5 comps, percentile 75.5), `GET /health` 200, `GET /metrics` 200.
+- Live smoke (`API_KEY=smoke-secret RATE_LIMIT_RPM=5`): `/predict` without header → 401
+  `{"detail":"Missing or invalid API key"}`; with `X-API-Key: smoke-secret` → 200; `/health` → 200 without key;
+  7 rapid keyed POSTs → 4× 200 then 3× 429 with `Retry-After: 36/35/35` (the budget of 5 included the earlier
+  keyed check).

@@ -62,8 +62,9 @@ export default function HealthPage() {
   )
 
   // Manual refresh: controlled busy on the button, transient toast on
-  // failure/recovery (SPEC §7.2/§7.3) — the inline section alerts stay the
-  // persistent error surface.
+  // completion — a quiet "Metrics refreshed" on success, louder notes on
+  // failure/recovery (SPEC §7.2/§7.3). Polls never toast; the inline
+  // section alerts stay the persistent error surface.
   const [manualBusy, setManualBusy] = useState(false)
   const wasErroredRef = useRef(false)
   // The click commits one render BEFORE useApi's loading flags flip true — the
@@ -93,6 +94,8 @@ export default function HealthPage() {
       toast.error('Refresh failed', error.message)
     } else if (wasErroredRef.current) {
       toast.success('API reachable again — service data refreshed')
+    } else {
+      toast.success('Metrics refreshed')
     }
     setManualBusy(false)
   }, [manualBusy, health.loading, metrics.loading, health.error, metrics.error, toast])
@@ -113,7 +116,7 @@ export default function HealthPage() {
   if (typeof featureVersion === 'string' && featureVersion) metaParts.push(`features ${featureVersion}`)
 
   return (
-    <div>
+    <div className="health-page">
       <div className="page-head">
         <span className="kicker">Model Health</span>
         <h1 className="page-title">Live service &amp; drift</h1>

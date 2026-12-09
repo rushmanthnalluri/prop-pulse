@@ -93,6 +93,69 @@
 > (`ensureBackend`/`killPort` shared, `fillValuationForm`/`pinChromeForShot`
 > in `helpers/ui.js`) passed unchanged.
 >
+> **Wave 13 (2026-09-14) — multi-browser + share/print coverage:** the suite
+> is now **69 tests / 7 spec files** (new: `share-print.spec.js` ×3 —
+> share-link roundtrip through the address bar, including live-form
+> divergence from the submitted payload; legacy `?neighborhood=NAmes`
+> prefill; print-only `.print-report` carrying the exact on-screen estimate
+> and both mandated caveats, verified by emulating `@media print` — the
+> native print dialog is never driven). `playwright.config.js` now defines
+> **chromium / firefox / webkit** projects (chromium stays the mandatory
+> gate: `npx playwright test --project=chromium`); the browsers were
+> installed via `npx playwright install firefox webkit` (Firefox 153.0,
+> WebKit 26.5). Both installed and launched cleanly on this Windows machine —
+> no project had to be dropped or marked unavailable. The historical
+> "Chromium only" known-gap below is superseded by this note.
+>
+> Regression gate: the full suite ran against the backend on :8200 with
+> **default settings** (API_KEY unset — verified `GET /model/info` answers
+> 200 with no `X-API-Key`; RATE_LIMIT_RPM=0 — verified keyless POSTs answer
+> 422, never 401/429) and the Vite dev server on :5300 per this doc.
+> Results: **chromium 69/69**, **firefox 69/69**, **webkit 52 passed / 3
+> failed / 14 did-not-run** (the 14 are serial-describe cascades of two of
+> the failures). The three WebKit failures, verbatim from the run:
+>
+> 1. `frontend-fixes.spec.js:185` AUD-10 stalled-API timeout:
+>    `expect(locator).toBeVisible() failed — Locator:
+>    locator('main').getByRole('alert').filter({ hasText: /timed out/ }) —
+>    Timeout: 45000ms — element(s) not found`. The error-context snapshot
+>    shows the harness-stalled `/predict` fulfilled at 35s and the estimate
+>    rendered — WebKit never surfaced the client's ~30s
+>    `AbortSignal.timeout` rejection that Chromium/Firefox surface. A
+>    platform difference under Playwright's WebKit route interception, not an
+>    app regression (the same test passes on chromium + firefox).
+> 2. `hardening-a11y.spec.js:110` keyboard walk /:
+>    `Error: walk should reach at least 8 interactive stops — expect(received)
+>    .toBeGreaterThan(expected) — Expected: > 8, Received: 4`. WebKit's
+>    default Tab navigation skips anchors (Safari platform behavior): the 4
+>    stops reached are the page's buttons/selects, and every reached stop
+>    passed the visibility + focus-ring assertions. Not an app bug.
+> 3. `workflow.spec.js:617` responsive stages at 390px:
+>    `Error: expect(received).toEqual(expected) // deep equality — - Array []
+>    + Array [ "09-predict: +221px" ]`. Stage 09 overflows the 390px viewport
+>    by 221px **only on WebKit** (chromium + firefox measure 0 overflow) — a
+>    genuine cross-browser layout finding, reported for the frontend owner
+>    (a frontend CSS fix is out of e2e scope).
+>
+> Verbatim run summaries (final runs, `cd e2e && npx playwright test …`):
+>
+> ```
+> Running 69 tests using 1 worker
+>   …
+>   69 passed (5.8m)                                  [--project=chromium]
+> ```
+>
+> ```
+> Running 138 tests using 1 worker
+>   …
+>   3 failed
+>     [webkit] › tests\frontend-fixes.spec.js:185:1 › AUD-10: a stalled API surfaces a timeout error instead of spinning forever
+>     [webkit] › tests\hardening-a11y.spec.js:110:3 › keyboard walk /: ringed, visible, ordered stops
+>     [webkit] › tests\workflow.spec.js:617:3 › guided workflow — full journey (WF-F5) › responsive: no horizontal overflow on any stage at 390px
+>   14 did not run
+>   121 passed (17.4m)           [--project=firefox --project=webkit; firefox 69/69, webkit 52]
+> ```
+>
 > Everything below this note describes earlier runs and is kept for history.
 
 > **WP-7a integration-hardening addendum (2026-08-08):** the suite was

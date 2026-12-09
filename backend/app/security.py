@@ -1,11 +1,15 @@
 """HTTP security hardening middleware (see ``reports/SECURITY.md``).
 
-Two small middlewares wired in ``backend.app.main.create_app``:
+Middleware wired in ``backend.app.main.create_app``:
 
 - :class:`SecurityHeadersMiddleware` — sets baseline security headers on every
   response (outermost user middleware so error responses are covered too).
 - :class:`BodySizeLimitMiddleware` — rejects over-sized request bodies with
   413 before any parsing happens.
+- :class:`ApiKeyAuthMiddleware` — optional shared-key check (``X-API-Key``),
+  off unless ``Settings.api_key`` is set.
+- :class:`RateLimitMiddleware` — optional per-client-IP sliding-window limit
+  on POST requests, off unless ``Settings.rate_limit_rpm`` is positive.
 
 The generic-500 path is a special case: Starlette's ``ServerErrorMiddleware``
 sits *outside* the user middleware stack, so its response never passes through
@@ -13,6 +17,12 @@ sits *outside* the user middleware stack, so its response never passes through
 :data:`SECURITY_HEADERS` to the 500 ``JSONResponse`` directly.
 """
 from __future__ import annotations
+
+import hmac
+import math
+import time
+from collections import deque
+from typing import Any
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
@@ -22,8 +32,12 @@ __all__ = [
     "SECURITY_HEADERS",
     "MAX_BODY_BYTES",
     "BODY_LIMIT_RULES",
+    "API_KEY_HEADER",
+    "RATE_LIMIT_WINDOW_S",
     "SecurityHeadersMiddleware",
     "BodySizeLimitMiddleware",
+    "ApiKeyAuthMiddleware",
+    "RateLimitMiddleware",
 ]
 
 #: Baseline headers applied to every API response.
@@ -47,6 +61,13 @@ MAX_BODY_BYTES = 64 * 1024
 BODY_LIMIT_RULES: tuple[tuple[str, str, int], ...] = (
     ("POST", "/workflow/datasets", 10 * 1024 * 1024),
 )
+
+#: Header carrying the shared API key when ``Settings.api_key`` is set.
+API_KEY_HEADER = "X-API-Key"
+
+#: Sliding-window length for the rate limiter, matching the per-minute unit
+#: of ``Settings.rate_limit_rpm``.
+RATE_LIMIT_WINDOW_S = 60.0
 
 
 def _resolve_body_limit(method: str, path: str) -> int:
@@ -115,3 +136,67 @@ def _too_large_response(limit: int) -> JSONResponse:
         status_code=413,
         content={"detail": f"Request body too large; limit is {limit} bytes"},
     )
+
+
+class ApiKeyAuthMiddleware(BaseHTTPMiddleware):
+    """Require ``X-API-Key`` on every request except ``GET /health``.
+
+    Constructed with an empty ``api_key`` (the default) the middleware is a
+    pure pass-through — the API then behaves exactly as before. The key is
+    compared in constant time, and a missing header and a wrong key get the
+    same 401 body (no validity oracle).
+    """
+
+    def __init__(self, app: Any, api_key: str = "") -> None:
+        super().__init__(app)
+        self._api_key = api_key.encode("utf-8")
+
+    async def dispatch(self, request: Request, call_next) -> Response:  # type: ignore[override]
+        """Return 401 on a missing/wrong key; pass through when disabled."""
+        if not self._api_key or (
+            request.method == "GET" and request.url.path == "/health"
+        ):
+            return await call_next(request)
+        presented = request.headers.get(API_KEY_HEADER, "").encode("utf-8")
+        if not hmac.compare_digest(presented, self._api_key):
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "Missing or invalid API key"},
+            )
+        return await call_next(request)
+
+
+class RateLimitMiddleware(BaseHTTPMiddleware):
+    """Per-client-IP sliding-window limit on POST requests.
+
+    Disabled when ``requests_per_minute`` is not positive (the default).
+    Over-limit requests get a 429 JSON body with a ``Retry-After`` header
+    (seconds until the oldest in-window hit expires). Clients are keyed by
+    the direct peer IP; window state is per middleware instance.
+    """
+
+    def __init__(self, app: Any, requests_per_minute: int = 0) -> None:
+        super().__init__(app)
+        self._rpm = requests_per_minute
+        self._hits: dict[str, deque[float]] = {}
+
+    async def dispatch(self, request: Request, call_next) -> Response:  # type: ignore[override]
+        """Return 429 with Retry-After once the client's POST budget is spent."""
+        if self._rpm <= 0 or request.method != "POST":
+            return await call_next(request)
+        now = time.monotonic()
+        client_ip = request.client.host if request.client else "unknown"
+        hits = self._hits.get(client_ip, deque())
+        cutoff = now - RATE_LIMIT_WINDOW_S
+        while hits and hits[0] <= cutoff:
+            hits.popleft()
+        if len(hits) >= self._rpm:
+            retry_after = max(1, math.ceil(hits[0] + RATE_LIMIT_WINDOW_S - now))
+            return JSONResponse(
+                status_code=429,
+                content={"detail": f"Rate limit exceeded; retry in {retry_after} seconds"},
+                headers={"Retry-After": str(retry_after)},
+            )
+        hits.append(now)
+        self._hits[client_ip] = hits
+        return await call_next(request)

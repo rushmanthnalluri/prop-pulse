@@ -2,17 +2,22 @@
  * Overview hero, left column of `.home-head` (blueprint §8.1-1): kicker /
  * H1 / 14.5px description / page actions, plus the live service strip — a
  * quiet mono readout of GET /metrics (status dot, uptime, requests, mean
- * latency, errors) with a link into /health. The strip's box holds its
- * shape across loading → error → data so the hero never re-flows; a failed
- * /metrics degrades to a one-line note with retry, never a blank or a
- * fabricated status. CTAs mirror the reference's placement logic: primary
+ * latency, errors) with a link into /health. Each stat is its own nowrap
+ * span with the middot separator riding inside the following stat's box, so
+ * a narrow-viewport wrap always breaks BETWEEN stats (the old single joined
+ * string could split "· 0 / errors" across lines). The strip's box holds
+ * its shape across loading → error → data so the hero never re-flows; a
+ * failed /metrics degrades to a one-line note with retry, never a blank or
+ * a fabricated status. CTAs mirror the reference's placement logic: primary
  * into the pipeline, secondary into the data.
  */
 import { Link } from 'react-router'
 import { formatNumber, formatUptime, isFiniteValue } from '../../format'
 
-/** "up 1h 2m · 12 requests · 42 ms avg · 0 errors" — parts dropped
-    individually when the payload drifts, never rendered as '—' soup. */
+/** "up 1h 2m", "12 requests", "42 ms avg", "0 errors" — parts dropped
+    individually when the payload drifts, never rendered as '—' soup. The
+    ' · ' separators are drawn in CSS (see .ov-service-stat in overview.css)
+    so they wrap with the stat they precede. */
 function serviceStats(data) {
   const parts = []
   if (isFiniteValue(data?.uptime_seconds)) parts.push(`up ${formatUptime(data.uptime_seconds)}`)
@@ -67,7 +72,15 @@ export default function Hero({ service }) {
           <>
             <span className="ov-service-dot" aria-hidden="true" />
             <span className="ov-service-lead">API live</span>
-            {stats.length > 0 && <span className="ov-service-stats">{stats.join(' · ')}</span>}
+            {stats.length > 0 && (
+              <span className="ov-service-stats">
+                {stats.map((part, i) => (
+                  <span className="ov-service-stat" key={i}>
+                    {part}
+                  </span>
+                ))}
+              </span>
+            )}
             <Link className="ov-service-link" to="/health">
               Service health
             </Link>

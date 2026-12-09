@@ -14,12 +14,12 @@
    classification card carries the structural ADR-3 SimulatedBadge.
    -------------------------------------------------------------------------- */
 
-.wff-targets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.wff-targets { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-4); }
 .wff-target {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 14px 16px;
+  gap: var(--space-2);
+  padding: 14px var(--space-4);
   /* Subtle top-lit surface — the one quiet gradient in the card language. */
   background: linear-gradient(180deg, var(--raised) 0%, var(--surface) 42%);
   border: 1px solid var(--border);
@@ -33,16 +33,16 @@
 .wff-target-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .wff-target-kicker {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   letter-spacing: 0.11em;
   text-transform: uppercase;
   color: var(--text-3);
 }
-.wff-target-title { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; margin: 0; }
+.wff-target-title { font-size: var(--fs-section); font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; margin: 0; }
 .wff-target-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .wff-chip {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   padding: 3px 7px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -52,7 +52,7 @@
 }
 .wff-target-meta {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--text-3);
   margin: 0;
   letter-spacing: 0.02em;
@@ -60,11 +60,11 @@
 /* The note is the card's footer: pinned to the shared baseline so the three
    objectives read as one aligned row even when chip/meta counts differ. */
 .wff-target-note {
-  font-size: 12.5px;
+  font-size: var(--fs-small);
   line-height: 1.5;
   color: var(--text-2);
   margin: auto 0 0;
-  padding-top: 8px;
+  padding-top: var(--space-2);
 }
 
 /* --------------------------------------------------------------------------
@@ -80,7 +80,7 @@
   overflow: hidden;
 }
 .registry-group-head {
-  padding: 11px 16px;
+  padding: 11px var(--space-4);
   background: var(--raised);
   border-bottom: 1px solid var(--border);
 }

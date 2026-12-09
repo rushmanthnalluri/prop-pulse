@@ -5,6 +5,11 @@
  * are root-level — no `/api` prefix. No prediction data is ever hardcoded here;
  * every number rendered in the UI comes from a live response.
  *
+ * When the backend runs with `API_KEY` set (opt-in auth), every request must
+ * carry the shared key: set `VITE_API_KEY` and it goes out as `X-API-Key` on
+ * every request — the workflow client included, since it shares `request()`.
+ * Unset means no header is sent and behavior is exactly the pre-auth default.
+ *
  * Every request carries a 30s timeout (AUD-10) so a stalled-but-open connection
  * surfaces an error instead of spinning forever. Callers may pass an AbortSignal
  * via `options.signal` to cancel in-flight requests (e.g. on component unmount);
@@ -15,6 +20,8 @@
  *   (mapped to a stable shape) on `ApiError.details` so pages can map errors to
  *   form fields without parsing strings. `ApiError.message` keeps the flattened
  *   "field: msg; field2: msg2" form for generic display.
+ * - 401 (backend API-key auth on, key missing/wrong) gets a plain-language
+ *   message naming VITE_API_KEY, so the fix is visible from any surface.
  * - 413 (body > 64 KiB) and network/timeout failures get plain-language
  *   messages; network failure also detects `navigator.onLine === false`.
  */
@@ -22,6 +29,9 @@
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/+$/, '')
 
 export { API_URL }
+
+/** Shared key for the backend's opt-in API-key auth; empty = send no header. */
+const API_KEY = import.meta.env.VITE_API_KEY || ''
 
 /** Max time any API request may stay in flight before it is aborted (AUD-10). */
 export const REQUEST_TIMEOUT_MS = 30_000
@@ -126,11 +136,13 @@ export async function request(path, options = {}) {
   const signal = callerSignal ? AbortSignal.any([callerSignal, timeoutSignal]) : timeoutSignal
   let response
   try {
-    response = await fetch(`${API_URL}${path}`, {
+    const init = {
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       ...rest,
       signal,
-    })
+    }
+    if (API_KEY) init.headers = { ...init.headers, 'X-API-Key': API_KEY }
+    response = await fetch(`${API_URL}${path}`, init)
   } catch (error) {
     if (error?.name === 'AbortError') throw error // caller-initiated cancel; callers ignore it
     if (error?.name === 'TimeoutError') {
@@ -166,6 +178,9 @@ export async function request(path, options = {}) {
     const mapped = mapError?.(payload, response.status)
     if (mapped instanceof ApiError) throw mapped
     if (typeof mapped === 'string') throw new ApiError(mapped, response.status)
+    if (response.status === 401) {
+      throw new ApiError('API key missing or invalid — set VITE_API_KEY', 401)
+    }
     throw new ApiError(
       extractDetail(payload, `Request failed with status ${response.status}`),
       response.status,

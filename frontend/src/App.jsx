@@ -4,9 +4,12 @@
  *  in a per-route ErrorBoundary so a failed chunk or a render-time contract
  *  drift never white-screens the app — including Layout itself and the
  *  catch-all (AUDIT §3.2 / §5.6). The ToastProvider sits inside the router,
- *  above Layout, so every page can useToast() (SPEC §7.3). */
+ *  above Layout, so every page can useToast() (SPEC §7.3). /insights and
+ *  /properties are alias redirects to the canonical /model and /market so
+ *  stale deep links and guessed URLs land on the right pages instead of
+ *  the 404. */
 import { lazy, Suspense } from 'react'
-import { createBrowserRouter, RouterProvider } from 'react-router'
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
 import Layout from './components/Layout'
 import ErrorBoundary from './components/ErrorBoundary'
 import { ToastProvider } from './components/Toast'
@@ -46,6 +49,8 @@ const router = createBrowserRouter([
       { path: 'model', element: guarded(<ModelInsightsPage />) },
       { path: 'health', element: guarded(<HealthPage />) },
       { path: 'workflow/*', element: guarded(<WorkflowShell />) },
+      { path: 'insights', element: <Navigate to="/model" replace /> },
+      { path: 'properties', element: <Navigate to="/market" replace /> },
       { path: '*', element: <ErrorBoundary><NotFoundPage /></ErrorBoundary> },
     ],
   },

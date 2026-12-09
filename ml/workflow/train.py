@@ -87,7 +87,7 @@ from ml.training.train_regression import (
     make_pipeline,
     one_se_alpha,
 )
-from ml.workflow.datasets import sandbox_dir
+from ml.workflow.datasets import replace_with_retry, sandbox_dir
 from ml.workflow.prepare import load_prepared_splits
 
 logger = logging.getLogger(__name__)
@@ -208,7 +208,7 @@ def _write_candidate_json(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(_jsonable(payload), indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    replace_with_retry(tmp, path)
 
 
 # ---------------------------------------------------------------------------

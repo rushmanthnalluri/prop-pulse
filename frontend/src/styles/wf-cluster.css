@@ -13,15 +13,15 @@
 .wf-cluster-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px;
-  margin-top: 16px;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
 }
 .wf-cluster-card {
   min-width: 0; /* mono stat values never push the grid track out on phones */
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  padding: 12px 14px;
+  padding: var(--space-3) 14px;
   transition:
     border-color var(--dur-hover),
     background-color var(--dur-hover);
@@ -34,37 +34,37 @@
 .wf-cluster-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .wf-cluster-swatch {
   display: inline-block;
   width: 10px;
   height: 10px;
   border-radius: 2px;
-  margin-right: 8px;
+  margin-right: var(--space-2);
   flex-shrink: 0;
   vertical-align: baseline;
 }
 .wf-cluster-head .wf-cluster-swatch { margin-right: 0; } /* gap carries the rhythm */
-.wf-cluster-label { font-size: 13px; font-weight: 600; text-transform: capitalize; }
+.wf-cluster-label { font-size: var(--fs-card); font-weight: 600; text-transform: capitalize; }
 /* Stat grid separates from the head with a hairline — card reads as
    header + body, not a loose list. */
 .wf-cluster-stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px 12px;
+  gap: 6px var(--space-3);
   margin: 10px 0 0;
   padding-top: 10px;
   border-top: 1px solid var(--border);
 }
 .wf-cluster-stats dt {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-3);
 }
-.wf-cluster-stats dd { margin: 0; font-size: 12.5px; color: var(--text); }
+.wf-cluster-stats dd { margin: 0; font-size: var(--fs-small); color: var(--text); }
 .wf-cluster-dot {
   display: inline-block;
   width: 8px;

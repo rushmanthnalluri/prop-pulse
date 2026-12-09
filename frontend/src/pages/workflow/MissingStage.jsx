@@ -41,6 +41,7 @@ import { getMissing } from '../../api/workflow'
 import { useApi } from '../../api/useApi'
 import { datasetMetaName, formatNumber } from '../../format'
 import { EmptyState, ErrorState, PageSkeleton } from '../../components/StateView'
+import { MetricCard } from '../../components/ui'
 import ProvenanceBanner from '../../components/workflow/ProvenanceBanner'
 import ChartA11yTable from '../../components/shared/ChartA11yTable'
 import useReducedMotion from '../../components/shared/useReducedMotion'
@@ -162,32 +163,23 @@ export default function MissingStage() {
 
           <div className="section">
             <div className="metrics">
-              <div className="metric">
-                <span className="metric-value">
-                  {totalCells !== null ? formatNumber(totalCells, 0) : '—'}
-                </span>
-                <span className="metric-label">Total cells</span>
-              </div>
-              <div className="metric">
-                <span
-                  className={`metric-value${data?.total_missing > 0 ? ' text-danger' : ''}`}
-                >
-                  {formatNumber(data?.total_missing, 0)}
-                </span>
-                <span className="metric-label">Missing cells</span>
-              </div>
-              <div className="metric">
-                <span className="metric-value">
-                  {completePct !== null ? `${formatNumber(completePct, 1)}%` : '—'}
-                </span>
-                <span className="metric-label">Complete</span>
-              </div>
-              <div className="metric">
-                <span className="metric-value">
-                  {formatNumber(data?.n_columns_with_missing, 0)}
-                </span>
-                <span className="metric-label">Columns affected</span>
-              </div>
+              <MetricCard
+                label="Total cells"
+                value={totalCells !== null ? formatNumber(totalCells, 0) : '—'}
+              />
+              <MetricCard
+                label="Missing cells"
+                value={formatNumber(data?.total_missing, 0)}
+                tone={data?.total_missing > 0 ? 'bad' : undefined}
+              />
+              <MetricCard
+                label="Complete"
+                value={completePct !== null ? `${formatNumber(completePct, 1)}%` : '—'}
+              />
+              <MetricCard
+                label="Columns affected"
+                value={formatNumber(data?.n_columns_with_missing, 0)}
+              />
             </div>
 
             {data?.blocking?.length > 0 && <BlockingAlert blocking={data.blocking} />}

@@ -29,6 +29,35 @@ General behavior:
   30-day sale probability measures consistency with the documented
   days-on-market simulation, not real-world sale-speed performance.
 
+## Authentication and rate limiting
+
+Both mechanisms are **off by default** — with neither env var set, the API
+behaves exactly as described in the rest of this document.
+
+**API-key auth (`API_KEY`).** When `API_KEY` is set, every request except
+`GET /health` (kept open for liveness probes) must send the header
+`X-API-Key: <key>`; a missing or wrong key gets **401**
+`{"detail": "Missing or invalid API key"}` (same body either way — no
+validity oracle). The check applies to all routers, including `/workflow/*`,
+and CORS preflight (`OPTIONS`) is answered before it, so browser clients keep
+working once they send the header. Example:
+`curl -H "X-API-Key: $API_KEY" http://127.0.0.1:8000/model/info`.
+
+**Rate limiting (`RATE_LIMIT_RPM`).** When `RATE_LIMIT_RPM` is a positive
+integer, each client IP may make at most that many POST requests
+(`/predict*`, `/market/comps`, `/workflow/*` POSTs) per rolling 60-second
+window. Over-limit requests get **429** `{"detail": "Rate limit exceeded;
+retry in N seconds"}` with a `Retry-After: N` header. GETs are never
+limited.
+
+The limiter is an in-process sliding window keyed by the direct peer IP, and
+it assumes the documented **single uvicorn worker** deployment: with multiple
+workers each keeps its own counters (the effective limit multiplies), and
+behind a reverse proxy all clients share the proxy's IP unless the proxy is
+the enforcement point. For internet-facing deployments, enforce both
+mechanisms at a gateway instead and treat these as dev/small-deployment
+controls.
+
 ## Endpoints
 
 | Method | Path | Purpose |
@@ -656,6 +685,22 @@ Explicit `mo_sold`/`yr_sold` win over `sale_date` when both are given.
 ---
 
 ## Errors
+
+**401 Unauthorized** — only when `API_KEY` auth is enabled (off by default):
+the request lacked a valid `X-API-Key` header (see "Authentication and rate
+limiting").
+
+```json
+{"detail": "Missing or invalid API key"}
+```
+
+**429 Too Many Requests** — only when `RATE_LIMIT_RPM` is enabled (off by
+default): the client IP exceeded its POST budget. The response carries a
+`Retry-After` header (seconds).
+
+```json
+{"detail": "Rate limit exceeded; retry in 42 seconds"}
+```
 
 **422 Unprocessable Content** — request failed validation. `detail` is a list
 of pydantic error objects with `type`, `loc`, `msg`, `input`, and `ctx`:

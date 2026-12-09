@@ -1,16 +1,29 @@
 /**
- * App shell (blueprint §3/§4): 264px sticky sidebar — brand, the numbered
- * pipeline stepper (stages 01–09, deep-linking into /workflow/*), the product
- * nav with inline-SVG icons, and a footer holding the active dataset, the API
- * service-status card and the desktop collapse toggle. Collapsed rail mode
- * (≥901px, persisted to localStorage) clips every label instead of
- * display:none, so accessible names survive the icon rail. The main column is
- * the centered 940px container with the mono footer row.
+ * App shell (blueprint §3/§4): 264px sticky sidebar — brand, the grouped nav
+ * (PRODUCT pages first, then the WORKBENCH 9-stage pipeline stepper
+ * deep-linking into /workflow/*) with inline-SVG icons, and a footer holding
+ * the active dataset, the API service-status card and the desktop collapse
+ * toggle. Collapsed rail mode (≥901px, persisted to localStorage) clips every
+ * label instead of display:none, so accessible names survive the icon rail;
+ * links carry native `title` tooltips while collapsed. The content column
+ * opens with a context header — current page title (mirroring the
+ * "{Page} · PropPulse" document.title convention), the API-status chip and
+ * one quick action — above the centered 940px container and the mono footer.
  *
- * ≤900px the sidebar becomes a top bar: brand + compact API-status chip on
- * the first row, then ONE merged horizontal scroll strip (pipeline stages,
- * then product pages, hairline-divided) — .shell-navwrap is the scroller the
- * active item is centred in; the section captions drop to save height.
+ * ≤900px the sidebar gives way to a top bar inside the header (hamburger +
+ * brand + compact API chip); the same <aside> restyles into a slide-in
+ * drawer that is display:none while closed, so the off-canvas panel never
+ * pollutes the tab order or the horizontal-overflow audit. Esc, the backdrop
+ * or the drawer's close button dismiss it and return focus to the hamburger;
+ * route changes close it silently (focus-on-route-change owns focus then) and
+ * body scroll locks while it is open.
+ *
+ * The sidebar footer's dataset fact resolves the active id from the
+ * ?dataset= URL param first (workflow routes), then the localStorage mirror,
+ * then the bundled default — the same precedence WorkflowShell applies — and
+ * names ds_ upload ids through the workflow datasets list, with a humanized
+ * fallback when the API is unreachable. It no longer lags a dataset switch
+ * or leaks the raw upload id.
  *
  * The API-status poll pauses when the tab is hidden and re-checks on
  * visibility return or manual click; window online/offline events update the
@@ -21,8 +34,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useMatch } from 'react-router'
 import { api } from '../api/client'
+import { listDatasets } from '../api/workflow'
 import { useLocalStorage } from '../hooks/useLocalStorage'
-import { WORKFLOW_STAGES, WORKFLOW_STORAGE_KEY, stageBySlug } from '../pages/workflow/stages'
+import {
+  DATASET_ID_RE,
+  WORKFLOW_STAGES,
+  WORKFLOW_STORAGE_KEY,
+  stageBySlug,
+} from '../pages/workflow/stages'
 import '../styles/shell.css'
 
 /* The sidebar stepper carries the nine real pipeline stages (01–09); stages
@@ -110,9 +129,12 @@ const SHELL_STORAGE_KEY = 'proppulse:shell'
  * One sidebar item: `li.is-active > a > [step-num|icon] + step-label`, exactly
  * the reference stepper DOM. `useMatch` drives the active state so the <li>
  * can carry `is-active` (blueprint §4 selector) and the link `aria-current`.
- * Icons are aria-hidden decoration; the accessible name stays the label.
+ * Icons are aria-hidden decoration; the accessible name stays the label. In
+ * the collapsed rail a native `title` tooltip stands in for the clipped
+ * label (content still wins the accessible-name computation, so e2e
+ * getByRole name queries are unaffected).
  */
-function SidebarItem({ to, num, label, end = false, dataStage, Icon = null }) {
+function SidebarItem({ to, num, label, end = false, dataStage, Icon = null, collapsed = false }) {
   const match = useMatch({ path: to, end })
   return (
     <li className={match ? 'is-active' : undefined}>
@@ -120,6 +142,7 @@ function SidebarItem({ to, num, label, end = false, dataStage, Icon = null }) {
         to={to}
         aria-current={match ? 'page' : undefined}
         data-stage={dataStage}
+        title={collapsed ? label : undefined}
       >
         {num && <span className="step-num">{num}</span>}
         {Icon && (
@@ -235,6 +258,84 @@ function ApiStatus({ status, onRecheck }) {
   )
 }
 
+/** Non-interactive status twin for the ≤900px top bar: the visible short
+    word means the dot is never colour-only (full label is the aria-label). */
+function ApiStatusCompact({ status }) {
+  return (
+    <span
+      className={`api-status-compact api-status-compact--${status}`}
+      role="status"
+      aria-label={STATUS_LABEL[status]}
+    >
+      <span className="api-status-dot" aria-hidden="true" />
+      <span aria-hidden="true">{STATUS_SHORT[status]}</span>
+    </span>
+  )
+}
+
+/** Gold pulse mark — the one branded gradient in the system (styles.css). */
+function BrandMark() {
+  return (
+    <span className="brand-mark" aria-hidden="true">
+      <svg
+        width="15"
+        height="15"
+        viewBox="0 0 15 15"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M1.8 8.2h2.3l1.6-4 2.6 8 1.7-4h3.3" />
+      </svg>
+    </span>
+  )
+}
+
+/** Hamburger glyph for the ≤900px menu button. */
+function MenuIcon() {
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 17 17"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M2.5 4.5h12" />
+      <path d="M2.5 8.5h12" />
+      <path d="M2.5 12.5h12" />
+    </svg>
+  )
+}
+
+/** Close (×) glyph for the open drawer. */
+function CloseIcon() {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 15 15"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M3.5 3.5l8 8" />
+      <path d="M11.5 3.5l-8 8" />
+    </svg>
+  )
+}
+
 /** Alert glyph for the API banners (severity colour comes from the banner). */
 function BannerIcon() {
   return (
@@ -258,15 +359,64 @@ function BannerIcon() {
   )
 }
 
+/**
+ * Active-dataset resolution for the sidebar footer: the ?dataset= URL param
+ * wins on workflow routes, then the localStorage mirror, then the bundled
+ * default (the same precedence WorkflowShell applies). ds_ upload ids are
+ * named through the workflow datasets list; the fetch is memoized per id so
+ * an unknown or unreachable record never refetch-loops, and the label falls
+ * back to a humanized form of the id when the API can't answer.
+ */
+function useActiveDataset() {
+  const location = useLocation()
+  const [storedWorkflow] = useLocalStorage(WORKFLOW_STORAGE_KEY, null)
+  const [datasets, setDatasets] = useState(null)
+  const lastFetchRef = useRef(null)
+
+  const paramId = location.pathname.startsWith('/workflow')
+    ? new URLSearchParams(location.search).get('dataset')
+    : null
+  const storedId = typeof storedWorkflow?.dataset_id === 'string' ? storedWorkflow.dataset_id : null
+  const datasetId =
+    paramId && DATASET_ID_RE.test(paramId)
+      ? paramId
+      : storedId && DATASET_ID_RE.test(storedId)
+        ? storedId
+        : 'ames'
+
+  useEffect(() => {
+    if (datasets?.some((record) => record?.dataset_id === datasetId)) return undefined
+    if (lastFetchRef.current === datasetId) return undefined
+    lastFetchRef.current = datasetId
+    let cancelled = false
+    const controller = new AbortController()
+    listDatasets(controller.signal)
+      .then((list) => {
+        if (!cancelled && Array.isArray(list)) setDatasets(list)
+      })
+      .catch(() => {
+        /* API unreachable — the humanized fallback label below covers it. */
+      })
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+  }, [datasetId, datasets])
+
+  const record = datasets?.find((entry) => entry?.dataset_id === datasetId) ?? null
+  const label =
+    record?.name ??
+    (datasetId === 'ames' ? 'Ames Housing (bundled)' : `Uploaded dataset (${datasetId})`)
+  return { datasetId, label }
+}
+
 export default function Layout() {
   const { status, checkedAt, recheck } = useApiStatus()
   const location = useLocation()
   const sidebarRef = useRef(null)
   const mainRef = useRef(null)
   const prevPathRef = useRef(location.pathname)
-  const [storedWorkflow] = useLocalStorage(WORKFLOW_STORAGE_KEY, null)
-  const activeDatasetId =
-    typeof storedWorkflow?.dataset_id === 'string' ? storedWorkflow.dataset_id : 'ames'
+  const { datasetId: activeDatasetId, label: activeDatasetLabel } = useActiveDataset()
 
   const [storedShell, setStoredShell] = useLocalStorage(SHELL_STORAGE_KEY, null)
   const sidebarCollapsed = storedShell?.collapsed === true
@@ -277,15 +427,93 @@ export default function Layout() {
     }))
   }, [setStoredShell])
 
+  /* --- ≤900px drawer state ------------------------------------------------ */
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const menuButtonRef = useRef(null)
+  const drawerCloseRef = useRef(null)
+  const returnFocusRef = useRef(false)
+
+  const closeDrawer = useCallback((returnFocus = true) => {
+    returnFocusRef.current = returnFocus
+    setDrawerOpen(false)
+  }, [])
+
+  // Focus management: opening moves focus into the drawer (its close
+  // button); a manual close returns focus to the hamburger. Route-change
+  // closes stay silent — the focus-on-route-change effect owns focus then.
   useEffect(() => {
-    document.title =
-      TITLES[location.pathname] ??
-      workflowDocumentTitle(location.pathname) ??
-      '404 · PropPulse'
+    if (drawerOpen) {
+      drawerCloseRef.current?.focus()
+    } else if (returnFocusRef.current) {
+      returnFocusRef.current = false
+      menuButtonRef.current?.focus()
+    }
+  }, [drawerOpen])
+
+  // Esc dismisses the drawer.
+  useEffect(() => {
+    if (!drawerOpen) return undefined
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') closeDrawer(true)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [drawerOpen, closeDrawer])
+
+  // Body scroll stays locked while the drawer overlays the page.
+  useEffect(() => {
+    if (!drawerOpen) return undefined
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previous
+    }
+  }, [drawerOpen])
+
+  // Leaving the ≤900px range always settles the drawer closed.
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 901px)')
+    const onChange = () => {
+      if (media.matches) closeDrawer(false)
+    }
+    media.addEventListener('change', onChange)
+    return () => media.removeEventListener('change', onChange)
+  }, [closeDrawer])
+
+  // Any navigation closes the drawer.
+  useEffect(() => {
+    setDrawerOpen(false)
   }, [location.pathname])
 
-  // Keep the active stepper item visible inside the ≤900px scroll strip (the
-  // merged .shell-navwrap is the scroller there; on desktop neither wrapper
+  // Clicking any sidebar link closes the drawer; re-selecting the already
+  // active page navigates nowhere, so focus returns to the hamburger.
+  const onSidebarClick = useCallback(
+    (event) => {
+      const link = event.target.closest('a')
+      if (!link) return
+      closeDrawer(link.getAttribute('aria-current') === 'page')
+    },
+    [closeDrawer],
+  )
+
+  const documentTitle =
+    TITLES[location.pathname] ??
+    workflowDocumentTitle(location.pathname) ??
+    '404 · PropPulse'
+
+  useEffect(() => {
+    document.title = documentTitle
+  }, [documentTitle])
+
+  // Header page context — mirrors the "{Page} · PropPulse" title convention.
+  const pageTitle =
+    documentTitle === '404 · PropPulse'
+      ? 'Page not found'
+      : documentTitle.replace(/ · PropPulse$/, '')
+  const pageKicker = location.pathname.startsWith('/workflow') ? 'ML Workbench' : null
+
+  // Keep the active stepper item visible inside the ≤900px drawer (the
+  // .shell-navwrap wrapper is the scroller there; on desktop neither wrapper
   // scrolls and the assignment is a no-op). Manual scrollLeft, NOT
   // scrollIntoView: scrollIntoView also moves Chromium's sequential-focus
   // start point to the active link, so the first Tab after navigation would
@@ -312,63 +540,41 @@ export default function Layout() {
   }, [location.pathname])
 
   return (
-    <div className={`app-shell shell-root${sidebarCollapsed ? ' shell-root--collapsed' : ''}`}>
+    <div
+      className={`app-shell shell-root${sidebarCollapsed ? ' shell-root--collapsed' : ''}${
+        drawerOpen ? ' shell-root--nav-open' : ''
+      }`}
+    >
       <a className="skip-link" href="#main">Skip to content</a>
 
-      <aside className="pipeline-sidebar" ref={sidebarRef}>
+      <aside
+        className="pipeline-sidebar"
+        id="shell-drawer"
+        ref={sidebarRef}
+        onClick={onSidebarClick}
+      >
         <div className="shell-brandrow">
           <Link className="sidebar-brand" to="/">
-            <span className="brand-mark" aria-hidden="true">
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 15 15"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M1.8 8.2h2.3l1.6-4 2.6 8 1.7-4h3.3" />
-              </svg>
-            </span>
+            <BrandMark />
             <span className="brand-text">
               <span className="brand-line-1">PropPulse</span>
               <span className="brand-line-2">Property Intelligence</span>
             </span>
           </Link>
 
-          {/* Compact API-status chip for the ≤900px top bar (CSS shows it
-              only there); mirrors ApiStatus's states, non-interactive. The
-              visible short word means the dot is never colour-only. */}
-          <span
-            className={`api-status-compact api-status-compact--${status}`}
-            role="status"
-            aria-label={STATUS_LABEL[status]}
+          {/* Drawer close — CSS shows it only inside the ≤900px drawer. */}
+          <button
+            type="button"
+            className="shell-drawer-close"
+            aria-label="Close navigation menu"
+            onClick={() => closeDrawer(true)}
+            ref={drawerCloseRef}
           >
-            <span className="api-status-dot" aria-hidden="true" />
-            <span aria-hidden="true">
-              {STATUS_SHORT[status]}
-            </span>
-          </span>
+            <CloseIcon />
+          </button>
         </div>
 
         <div className="shell-navwrap">
-          <p className="nav-caption shell-caption">Pipeline</p>
-          <nav className="pipeline-stepper shell-nav" aria-label="ML pipeline stages">
-            <ol>
-              {PIPELINE_STAGES.map((stage) => (
-                <SidebarItem
-                  key={stage.slug}
-                  to={`/workflow/${stage.slug}`}
-                  num={stage.num}
-                  label={stage.title}
-                  dataStage={stage.slug}
-                />
-              ))}
-            </ol>
-          </nav>
-
           <p className="nav-caption shell-caption">Product</p>
           <nav
             className="pipeline-stepper pipeline-stepper--product shell-nav shell-nav--product"
@@ -382,6 +588,23 @@ export default function Layout() {
                   label={item.label}
                   end={item.end}
                   Icon={item.Icon}
+                  collapsed={sidebarCollapsed}
+                />
+              ))}
+            </ol>
+          </nav>
+
+          <p className="nav-caption shell-caption">Workbench</p>
+          <nav className="pipeline-stepper shell-nav" aria-label="ML pipeline stages">
+            <ol>
+              {PIPELINE_STAGES.map((stage) => (
+                <SidebarItem
+                  key={stage.slug}
+                  to={`/workflow/${stage.slug}`}
+                  num={stage.num}
+                  label={stage.title}
+                  dataStage={stage.slug}
+                  collapsed={sidebarCollapsed}
                 />
               ))}
             </ol>
@@ -391,7 +614,9 @@ export default function Layout() {
         <div className="sidebar-footer">
           <div className="shell-foot-fact">
             <span className="shell-foot-caption">Dataset</span>
-            <span className="sidebar-dataset">{activeDatasetId}</span>
+            <span className="sidebar-dataset" title={activeDatasetId}>
+              {activeDatasetLabel}
+            </span>
           </div>
           <div className="shell-status-card">
             <ApiStatus status={status} onRecheck={recheck} />
@@ -426,7 +651,52 @@ export default function Layout() {
         </button>
       </aside>
 
+      {/* Scrim behind the open ≤900px drawer (alpha-only black, not a theme
+          colour); keyboard dismissal rides Esc / the drawer's close button. */}
+      {drawerOpen && (
+        <div className="shell-backdrop" aria-hidden="true" onClick={() => closeDrawer(true)} />
+      )}
+
       <div className="app-body">
+        <header className="shell-header">
+          {/* ≤900px top-bar cluster: menu button + brand + compact chip (CSS
+              hides the button and brand on desktop). */}
+          <button
+            type="button"
+            className="shell-menu-btn"
+            aria-expanded={drawerOpen}
+            aria-controls="shell-drawer"
+            aria-label={drawerOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            onClick={() => (drawerOpen ? closeDrawer(true) : setDrawerOpen(true))}
+            ref={menuButtonRef}
+          >
+            <MenuIcon />
+          </button>
+
+          <Link className="sidebar-brand shell-header-brand" to="/">
+            <BrandMark />
+            <span className="brand-text">
+              <span className="brand-line-1">PropPulse</span>
+            </span>
+          </Link>
+
+          <p className="shell-page-context">
+            {pageKicker && <span className="shell-page-kicker">{pageKicker}</span>}
+            <span className="shell-page-title">{pageTitle}</span>
+          </p>
+
+          <div className="shell-header-actions">
+            <ApiStatus status={status} onRecheck={recheck} />
+            <ApiStatusCompact status={status} />
+            {location.pathname !== '/valuation' && (
+              <Link className="btn btn-sm btn-primary shell-quick" to="/valuation">
+                <IconValuation />
+                Estimate value
+              </Link>
+            )}
+          </div>
+        </header>
+
         {status === 'down' && (
           <div className="error-banner" role="alert">
             <span className="shell-banner-msg">

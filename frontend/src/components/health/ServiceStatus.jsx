@@ -11,6 +11,7 @@
  */
 import { formatUptime } from '../../format'
 import { ErrorState, MetricsSkeleton } from '../StateView'
+import { MetricCard } from '../../components/ui'
 
 function ModelBadge({ loaded }) {
   if (loaded === true) {
@@ -57,38 +58,29 @@ export default function ServiceStatus({ health, metrics }) {
     <>
       <div className="health-statband health-statband--status">
         <div className="metrics metrics--auto">
-          <div className="metric">
-            <div className="metric-value">
-              {healthData ? (
+          <MetricCard
+            label="API status"
+            value={
+              healthData ? (
                 <span className={`badge ${healthData.status === 'ok' ? 'badge-success' : 'badge-danger'}`}>
                   <span className="health-badge-dot" aria-hidden="true" />
                   {healthData.status || '—'}
                 </span>
               ) : (
                 '—'
-              )}
-            </div>
-            <div className="metric-label">API status</div>
-          </div>
-          <div className="metric">
-            <div className="metric-value">
-              <ModelBadge loaded={loaded.regression} />
-            </div>
-            <div className="metric-label">Regression model</div>
-          </div>
-          <div className="metric">
-            <div className="metric-value">
-              <ModelBadge loaded={loaded.classification} />
-            </div>
-            <div className="metric-label">Classification model</div>
-          </div>
-          <div className="metric">
-            <div className="metric-value">{formatUptime(metricsData?.uptime_seconds)}</div>
-            <div className="metric-label">Uptime</div>
-            <div className="metric-hint">
-              {uptimeUnavailable ? 'unavailable — metrics request failed' : 'per-process'}
-            </div>
-          </div>
+              )
+            }
+          />
+          <MetricCard label="Regression model" value={<ModelBadge loaded={loaded.regression} />} />
+          <MetricCard
+            label="Classification model"
+            value={<ModelBadge loaded={loaded.classification} />}
+          />
+          <MetricCard
+            label="Uptime"
+            value={formatUptime(metricsData?.uptime_seconds)}
+            context={uptimeUnavailable ? 'unavailable — metrics request failed' : 'per-process'}
+          />
         </div>
       </div>
 

@@ -1,12 +1,15 @@
 /* ==========================================================================
    Market Intelligence page — page-scoped styles.
    Imported by pages/Market.jsx AFTER styles.css, so equal-specificity rules
-   here win. Tokens from styles.css only; hairlines over boxes; no shadows —
-   the single elevation shadow (--shadow-pop) stays reserved for the Leaflet
-   popup floating layer (themed globally in styles.css). Refinement stays
-   inside the flat language: sanctioned hover fills (--raised), accent tints
-   (--accent-wash / --accent-border) and tabular numerals — no gradients, no
-   card shadows (MASTER.md §5).
+   here win; the import also lands AFTER the leaflet.css that
+   NeighborhoodMap pulls in, which is why the Leaflet chrome overrides live
+   in this sheet (see the .map-shell block below). Tokens from styles.css
+   only (type scale --fs-*, rhythm --space-*); hairlines over boxes; no
+   shadows — the single elevation shadow (--shadow-pop) stays reserved for
+   the Leaflet popup floating layer. Refinement stays inside the flat
+   language: sanctioned hover fills (--raised), accent tints (--accent-wash /
+   --accent-border) and tabular numerals — no gradients, no card shadows
+   (MASTER.md §5).
    ========================================================================== */
 
 /* Map + micro-market rail: 1.4fr / 0.6fr at desktop; stacks at ≤900px, the
@@ -27,7 +30,7 @@
   .market-map-grid { grid-template-columns: 1fr; }
 }
 
-.cluster-rail { gap: 12px; }
+.cluster-rail { gap: var(--space-3); }
 
 /* Rail cards: the global .cluster-card supplies the base surface; these
    rail-scoped rules (0-2-0) add the interactive polish — a raised hover
@@ -66,7 +69,7 @@
   border-bottom-color: var(--accent-border);
 }
 .cluster-rail .cluster-card-name {
-  font-size: 13.5px;
+  font-size: var(--fs-body);
   letter-spacing: -0.005em;
 }
 .cluster-rail .cluster-card-stats {
@@ -105,13 +108,13 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 16px;
+  padding: 10px var(--space-4);
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
 .map-toolbar-label {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--text-3);
@@ -125,8 +128,77 @@
 }
 
 /* Legend strip — a touch more air than the global default. */
-.map-legend { padding: 12px 16px; gap: 8px 20px; }
+.map-legend { padding: var(--space-3) var(--space-4); gap: var(--space-2) 20px; }
 .map-legend .legend-item { font-size: 11.5px; }
+
+/* Basemap: OSM Standard tiles (CARTO dark_all now watermarks every tile with
+   "API KEY REQUIRED"). A restrained invert + hue-rotate filter pulls the
+   light tiles into the dark language — invert(0.88) darkens, hue-rotate(180°)
+   restores hue families, and the low saturation keeps road colours from
+   glowing. Only the tile pane is filtered; markers, rings, tooltips and
+   popups live in their own panes and keep the system colours. */
+.map-shell .leaflet-tile-pane {
+  filter: invert(0.88) hue-rotate(180deg) brightness(0.95) contrast(0.9) saturate(0.35);
+}
+
+/* Leaflet chrome overrides (moved here from styles.css: this sheet lazy-loads
+   with the Market chunk AFTER the leaflet.css that NeighborhoodMap imports,
+   and the .map-shell scope lifts each rule above Leaflet's specificity — so
+   these win in the production bundle, where the old entry-chunk rules lost).
+   Container type ramp, elevated popup with the one sanctioned float shadow,
+   amber popup links, flat dark zoom bar, dark attribution pill. */
+.map-shell .leaflet-container {
+  font-family: var(--font-ui);
+  font-size: var(--fs-small);
+  background: var(--raised);
+  color: var(--text);
+}
+.map-shell .leaflet-popup-content-wrapper {
+  background: var(--elevated);
+  color: var(--text);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-pop);
+}
+.map-shell .leaflet-popup-content { margin: var(--space-3) 14px; line-height: 1.5; }
+/* Leaflet's own `.leaflet-container a` (#0078A8) beats the prose-link rule —
+   re-colour popup links amber to match the system. */
+.map-shell .leaflet-popup-content a { color: var(--accent); }
+.map-shell .leaflet-popup-content a:hover { color: var(--accent-hover); }
+.map-shell .leaflet-popup-tip { background: var(--elevated); border: 1px solid var(--border-strong); }
+/* Zoom bar: flat dark buttons on a hairline — Leaflet's white/#f4f4f4 skins
+   and drop shadow read as broken chrome on the dark map. */
+.map-shell .leaflet-bar {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+.map-shell .leaflet-bar a {
+  background: var(--raised);
+  color: var(--text);
+  border-bottom-color: var(--border-strong);
+}
+.map-shell .leaflet-bar a:hover,
+.map-shell .leaflet-bar a:focus { background: var(--elevated); color: var(--text); }
+.map-shell .leaflet-bar a.leaflet-disabled { background: var(--raised); color: var(--text-3); }
+.map-shell .leaflet-container .leaflet-control-attribution {
+  background: rgba(15, 17, 16, 0.75);
+  color: var(--text-3);
+}
+.map-shell .leaflet-container .leaflet-control-attribution a { color: var(--text-2); }
+
+/* Leaflet hover tooltips — dark tooltip chrome matching the popup overrides
+   above (raised panel, hairline border, no shadow). */
+.map-shell .leaflet-tooltip {
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: none;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-caption);
+  padding: 5px 9px;
+}
 
 /* divIcon neighborhood markers: 28px tap target, 14px cluster-colored dot
    with a light ring so every cluster color stays readable on the dark tiles. */
@@ -146,48 +218,37 @@
   border-radius: 50%;
 }
 
-/* Leaflet hover tooltips — dark tooltip chrome to match the popup overrides
-   in styles.css (raised panel, hairline border, no shadow). */
-.map-shell .leaflet-tooltip {
-  background: var(--raised);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  box-shadow: none;
-  color: var(--text);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  padding: 5px 9px;
-}
 .map-shell .leaflet-tooltip-top::before { border-top-color: var(--border-strong); }
 .map-shell .leaflet-tooltip-bottom::before { border-bottom-color: var(--border-strong); }
 .map-shell .leaflet-tooltip-left::before { border-left-color: var(--border-strong); }
 .map-shell .leaflet-tooltip-right::before { border-right-color: var(--border-strong); }
 
-/* Leaflet popup internals — the global rules in styles.css theme the chrome
+/* Leaflet popup internals — the chrome rules above theme the container
    (elevated surface, hairline, --shadow-pop); these structure the content:
    swatch + name head, hairline kv facts, quiet notes, amber CTA. */
 .map-popup { min-width: 210px; }
 .map-popup-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
-.map-popup-name { font-size: 13.5px; letter-spacing: -0.01em; }
+.map-popup-name { font-size: var(--fs-body); letter-spacing: -0.01em; }
 .map-popup-kv { margin-top: 10px; }
 .map-popup .note { margin-top: 10px; }
-.map-popup-cta-row { margin: 12px 0 2px; }
+.map-popup-cta-row { margin: var(--space-3) 0 2px; }
 .map-popup-cta-row a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: var(--fs-small);
   font-weight: 500;
 }
 /* Close button: Leaflet's default grey sits under the system text ramp —
    re-colour to the ramp (tie on 0-2-1 with leaflet.css, this sheet is later). */
 .map-shell a.leaflet-popup-close-button { color: var(--text-3); transition: color var(--dur-hover); }
-.map-shell a.leaflet-popup-close-button:hover { color: var(--text); }
+.map-shell a.leaflet-popup-close-button:hover,
+.map-shell a.leaflet-popup-close-button:focus { color: var(--text); }
 
 /* CTA arrows (map popup + market profile foot): a 2px nudge on hover. */
 .cta-arrow { flex-shrink: 0; transition: transform var(--dur-hover); }
@@ -208,7 +269,7 @@
 /* Dropped map points disclosure (coordinates guard) — the alert sits under
    the full-width map grid, so lift the .alert max-width cap. */
 .market-skip-note {
-  margin-top: 12px;
+  margin-top: var(--space-3);
   max-width: none;
 }
 
@@ -228,11 +289,11 @@
 .market-profile-title {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   text-transform: capitalize;
 }
 .market-profile-stats {
-  padding-bottom: 4px;
+  padding-bottom: var(--space-1);
   row-gap: 18px;
 }
 .market-profile-members { margin-top: 14px; }
@@ -240,7 +301,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 8px;
+  margin-top: var(--space-2);
 }
 .market-chip {
   display: inline-flex;
@@ -252,55 +313,34 @@
   background: var(--raised);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 3px 8px;
+  padding: 3px var(--space-2);
   transition: border-color var(--dur-hover);
 }
 .market-chip:hover { border-color: var(--border-strong); }
-.market-profile-note { margin-top: 12px; }
+.market-profile-note { margin-top: var(--space-3); }
 .market-profile-cta {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   color: var(--accent);
-  font-size: 12.5px;
+  font-size: var(--fs-small);
   font-weight: 500;
   transition: color var(--dur-hover);
 }
 .market-profile-cta:hover { color: var(--accent-hover); }
 
 /* Directory toolbar — client-side search + micro-market chips + live count.
-   The directory data is fully local, so filtering needs no round-trip. */
+   The directory data is fully local, so filtering needs no round-trip. The
+   search field is the shared ui/SearchInput (ui.css owns the glyph/clear
+   layout and the .field-input skin); this only sizes it within the bar. */
 .market-filter-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 14px;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
-.market-search { position: relative; flex: 0 1 230px; min-width: 180px; }
-.market-search-icon {
-  position: absolute;
-  left: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--text-3);
-  pointer-events: none;
-}
-.market-search-input {
-  width: 100%;
-  font-family: var(--font-ui);
-  font-size: 13px;
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  padding: 8px 10px 8px 31px;
-  transition: border-color var(--dur-hover);
-}
-.market-search-input:hover { border-color: var(--text-3); }
-.market-search-input:focus { border-color: var(--accent); outline: none; }
-.market-search-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.market-search-input::placeholder { color: var(--text-3); }
+.market-filter-bar .ui-search { flex: 0 1 230px; min-width: 180px; }
 
 .market-filter-chips {
   display: flex;
@@ -343,7 +383,7 @@
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .market-count {
   font-family: var(--font-mono);
@@ -385,7 +425,7 @@
   padding: 10px 14px;
   border-bottom: 1px solid var(--border);
 }
-.market-table-skeleton { padding: 8px 16px 12px; }
+.market-table-skeleton { padding: var(--space-2) var(--space-4) var(--space-3); }
 
 /* Small screens: the toolbar stacks, the chips become a swipeable strip
    (never a wrapped jumble), and the table keeps its sanctioned horizontal
@@ -400,11 +440,11 @@
     align-items: stretch;
     gap: 10px;
   }
-  .market-search { flex: 1 1 auto; min-width: 0; }
+  .market-filter-bar .ui-search { flex: 1 1 auto; min-width: 0; }
   .market-filter-chips {
     flex-wrap: nowrap;
     overflow-x: auto;
-    padding-bottom: 4px;
+    padding-bottom: var(--space-1);
     /* Defeat the content-based minimum so the strip scrolls inside the bar
        instead of stretching it. */
     min-width: 0;
@@ -414,13 +454,31 @@
   .market-chip-filter { flex-shrink: 0; }
   .market-filter-meta { margin-left: 0; justify-content: space-between; }
   .market-directory .table th,
-  .market-directory .table td { padding: 8px 10px; }
+  .market-directory .table td { padding: var(--space-2) 10px; }
+}
+
+/* Two-part section heads (mono caption + hint) stack instead of squeezing
+   side-by-side — at 390px the shared flex row wrapped each half into cramped
+   3–4-line columns. */
+@media (max-width: 640px) {
+  .market-map .section-head,
+  .market-directory .section-head,
+  .market-trends .section-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .market-map .section-note,
+  .market-directory .section-note,
+  .market-trends .section-note {
+    text-align: left;
+  }
 }
 
 /* Trends — the wide chart card gets a touch more breathing room than the
    global .chart-card; the chart itself keeps the shared chartTheme skin. */
-.market-trends .chart-card { padding: 16px 18px 14px; }
-.market-trends .chart-card-head { margin-bottom: 12px; }
+.market-trends .chart-card { padding: var(--space-4) 18px 14px; }
+.market-trends .chart-card-head { margin-bottom: var(--space-3); }
 
 /* Trends chart height at small widths (the card is 320px tall on desktop);
    the card head wraps so the title never squeezes beside the tag. */
@@ -429,13 +487,13 @@
 }
 @media (max-width: 520px) {
   .market-trends .chart-wrap-tall { height: 200px; }
-  .market-trends .chart-card-head { flex-wrap: wrap; row-gap: 4px; }
+  .market-trends .chart-card-head { flex-wrap: wrap; row-gap: var(--space-1); }
 }
 
 /* Honesty notes. */
 .market-notes-body {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   max-width: 640px;
 }
 

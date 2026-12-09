@@ -24,6 +24,7 @@ import { Link } from 'react-router'
 import { clusterColor, clusterLabel } from '../constants'
 import { formatNumber, formatUsd, isFiniteValue } from '../format'
 import { EmptyState } from './StateView'
+import { SearchInput } from './ui'
 import useSortable from './shared/useSortable'
 import SortHeader from './shared/SortHeader'
 
@@ -96,34 +97,13 @@ export default function NeighborhoodTable({ neighborhoods, clusterById }) {
   return (
     <>
       <div className="market-filter-bar">
-        <div className="market-search">
-          <svg
-            className="market-search-icon"
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <circle cx="11" cy="11" r="7" />
-            <line x1="16.5" y1="16.5" x2="21" y2="21" />
-          </svg>
-          <input
-            type="search"
-            className="market-search-input"
-            aria-label="Search neighborhoods"
-            placeholder="Search name or code…"
-            autoComplete="off"
-            spellCheck={false}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </div>
+        <SearchInput
+          label="Search neighborhoods"
+          hideLabel
+          value={query}
+          onChange={setQuery}
+          placeholder="Search name or code…"
+        />
         <div className="market-filter-chips" role="group" aria-label="Filter by micro-market">
           <button
             type="button"

@@ -1,8 +1,9 @@
 """Security hardening tests (reports/SECURITY.md).
 
 Covers the middleware in ``backend/app/security.py`` (headers + 64 KiB body
-limit), the generic-500 response shape (no internals leaked), and a battery of
-abuse payloads proving ``PropertyInput`` strictness. Run from the repo root:
+limit + opt-in API-key auth + opt-in POST rate limiting), the generic-500
+response shape (no internals leaked), and a battery of abuse payloads proving
+``PropertyInput`` strictness. Run from the repo root:
 ``.venv/Scripts/python.exe -m pytest backend/tests/test_security.py -q``.
 """
 from __future__ import annotations
@@ -15,11 +16,17 @@ from fastapi.testclient import TestClient
 
 from backend.app.config import Settings
 from backend.app.main import create_app
-from backend.app.security import MAX_BODY_BYTES, SECURITY_HEADERS
+from backend.app.security import API_KEY_HEADER, MAX_BODY_BYTES, SECURITY_HEADERS
 from backend.tests.test_api import MINIMAL_PAYLOAD
 
 #: Sentinel string that must never appear in an HTTP response.
 LEAK_SENTINEL = "boom-sentinel-internal-detail"
+
+#: API key used by the auth-enabled app fixture (test-only, never a real secret).
+TEST_API_KEY = "test-secret-key"
+
+#: POST budget of the rate-limited app fixture (requests per minute).
+TEST_RATE_LIMIT_RPM = 3
 
 
 @pytest.fixture(scope="module")
@@ -27,6 +34,26 @@ def client(tmp_path_factory: pytest.TempPathFactory) -> TestClient:
     """Real-champion app with a tmp prediction log (mirrors test_api)."""
     log_path = tmp_path_factory.mktemp("predlog") / "predictions.jsonl"
     app = create_app(Settings(prediction_log_path=str(log_path)))
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+@pytest.fixture(scope="module")
+def auth_client(tmp_path_factory: pytest.TempPathFactory) -> TestClient:
+    """App with API-key auth enabled (default settings otherwise)."""
+    log_path = tmp_path_factory.mktemp("predlog_auth") / "predictions.jsonl"
+    app = create_app(Settings(prediction_log_path=str(log_path), api_key=TEST_API_KEY))
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+@pytest.fixture(scope="module")
+def limited_client(tmp_path_factory: pytest.TempPathFactory) -> TestClient:
+    """App with the POST rate limiter enabled (default settings otherwise)."""
+    log_path = tmp_path_factory.mktemp("predlog_ratelimit") / "predictions.jsonl"
+    app = create_app(
+        Settings(prediction_log_path=str(log_path), rate_limit_rpm=TEST_RATE_LIMIT_RPM)
+    )
     with TestClient(app) as test_client:
         yield test_client
 
@@ -175,3 +202,91 @@ def test_abuse_nested_and_unknown_structures_rejected(client: TestClient) -> Non
     payload = {**MINIMAL_PAYLOAD, "nested": nested, "another": [1, 2, 3]}
     response = client.post("/predict", json=payload)
     assert response.status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# API-key auth (opt-in via Settings.api_key / API_KEY)
+# ---------------------------------------------------------------------------
+
+
+def test_auth_disabled_by_default(client: TestClient) -> None:
+    """With the default empty API key, no request needs an X-API-Key header."""
+    assert client.get("/model/info").status_code == 200
+    response = client.post("/predict", json=MINIMAL_PAYLOAD)
+    assert response.status_code == 200, response.text
+
+
+def test_health_exempt_from_auth(auth_client: TestClient) -> None:
+    """GET /health stays open when auth is enabled (liveness probes)."""
+    response = auth_client.get("/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+
+
+def test_auth_missing_key_401_all_routers(auth_client: TestClient) -> None:
+    """Without the key, every router (incl. /workflow/*) returns the same 401."""
+    probes = [
+        ("GET", "/metrics"),
+        ("GET", "/model/info"),
+        ("GET", "/model/importance"),
+        ("GET", "/market/clusters"),
+        ("GET", "/market/trends"),
+        ("POST", "/predict"),
+        ("POST", "/predict/sale-probability"),
+        ("POST", "/market/comps"),
+        ("GET", "/workflow/datasets"),
+    ]
+    for method, path in probes:
+        kwargs = {"json": MINIMAL_PAYLOAD} if method == "POST" else {}
+        response = auth_client.request(method, path, **kwargs)
+        assert response.status_code == 401, f"{method} {path}"
+        assert response.json() == {"detail": "Missing or invalid API key"}
+        _assert_security_headers(response)
+
+
+def test_auth_wrong_key_401(auth_client: TestClient) -> None:
+    """A wrong key gets the same 401 body as a missing key (no oracle)."""
+    missing = auth_client.get("/model/info")
+    wrong = auth_client.get("/model/info", headers={API_KEY_HEADER: "wrong-key"})
+    assert wrong.status_code == 401
+    assert wrong.json() == missing.json()
+
+
+def test_auth_correct_key_200(auth_client: TestClient) -> None:
+    """The configured key unlocks GET and POST routes."""
+    headers = {API_KEY_HEADER: TEST_API_KEY}
+    assert auth_client.get("/model/info", headers=headers).status_code == 200
+    response = auth_client.post("/predict", json=MINIMAL_PAYLOAD, headers=headers)
+    assert response.status_code == 200, response.text
+
+
+# ---------------------------------------------------------------------------
+# POST rate limiting (opt-in via Settings.rate_limit_rpm / RATE_LIMIT_RPM)
+# ---------------------------------------------------------------------------
+
+
+def test_rate_limit_disabled_by_default(client: TestClient) -> None:
+    """With the default RATE_LIMIT_RPM=0, rapid POSTs are never 429."""
+    for _ in range(TEST_RATE_LIMIT_RPM + 2):
+        response = client.post("/predict", json=MINIMAL_PAYLOAD)
+        assert response.status_code == 200, response.text
+
+
+def test_rate_limit_429_after_budget(limited_client: TestClient) -> None:
+    """The first N POSTs pass; the next one is 429 with Retry-After."""
+    for _ in range(TEST_RATE_LIMIT_RPM):
+        response = limited_client.post("/predict", json=MINIMAL_PAYLOAD)
+        assert response.status_code == 200, response.text
+
+    over = limited_client.post("/predict", json=MINIMAL_PAYLOAD)
+    assert over.status_code == 429
+    assert "Rate limit exceeded" in over.json()["detail"]
+    retry_after = int(over.headers["Retry-After"])
+    assert 1 <= retry_after <= 60
+    _assert_security_headers(over)
+
+
+def test_rate_limit_counts_posts_only(limited_client: TestClient) -> None:
+    """GET requests stay available after the POST budget is spent."""
+    assert limited_client.get("/health").status_code == 200
+    assert limited_client.get("/model/info").status_code == 200

@@ -2,19 +2,20 @@
    ML Workbench — bridge stages 09–12 (Predict / Market / Explain / Health)
    + the sandbox prediction panel. Design tokens from styles.css only;
    hairlines over boxes with a whisper of grounding shadow on the static
-   cards (--shadow-pop stays reserved for floating layers). Imported by each
-   bridge stage page; Vite dedupes the chunk. Dead hooks (wf-duo,
-   wf-picker-row, wf-result--empty/-verdict/-note, wf-sandbox-simnote) were
-   removed once nothing imported them; the .wf-result container and .wf-dim
-   followed once SandboxPredictPanel settled on the shared .result-panel
-   skin — only the e2e-pinned .wf-result-price/-range/-meta hooks remain.
+   cards (--shadow-pop stays reserved for floating layers). Type/spacing ride
+   the DS 2.0 --fs-* and --space-* scales. Imported by each bridge stage page;
+   Vite dedupes the chunk. Dead hooks (wf-duo, wf-picker-row,
+   wf-result--empty/-verdict/-note, wf-sandbox-simnote) were removed once
+   nothing imported them; the .wf-result container and .wf-dim followed once
+   SandboxPredictPanel settled on the shared .result-panel skin — only the
+   e2e-pinned .wf-result-price/-range/-meta hooks remain.
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
    Sandbox prediction panel (stage 09 main)
    -------------------------------------------------------------------------- */
 
-.wf-sandbox-lead { margin: 0 0 16px; max-width: 640px; line-height: 1.55; }
+.wf-sandbox-lead { margin: 0 0 var(--space-4); max-width: 640px; line-height: 1.55; }
 
 /* Result hooks inside the shared .result-panel (SandboxPredictPanel) —
    e2e-pinned classes (.wf-result-price/-range/-meta). The sandbox price is
@@ -32,7 +33,7 @@
 }
 .wf-result-range {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-card);
   line-height: 1.5;
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
@@ -42,7 +43,7 @@
   padding-top: 2px;
   border-top: 1px solid var(--border);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-caption);
   letter-spacing: 0.02em;
   color: var(--text-3);
 }
@@ -67,22 +68,22 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); /* subtle grounding, not floating */
   transition: border-color var(--dur-hover);
 }
-.wf-bridge { gap: 13px; padding: 20px 22px; }
+.wf-bridge { gap: var(--space-3); padding: var(--space-4) var(--space-5); }
 .wf-bridge:hover,
 .wf-teaser:hover { border-color: var(--border-strong); }
-.wf-bridge-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.wf-bridge-title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
-.wf-bridge-copy { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--text-2); max-width: 640px; }
+.wf-bridge-head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.wf-bridge-title { margin: 0; font-size: var(--fs-section); font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
+.wf-bridge-copy { margin: 0; font-size: var(--fs-body); line-height: 1.6; color: var(--text-2); max-width: 640px; }
 .wf-bridge-list {
   display: grid;
-  gap: 8px;
-  font-size: 12.5px;
+  gap: var(--space-2);
+  font-size: var(--fs-small);
   color: var(--text-2);
 }
 /* › accent bullets — the reference's insight-list marker (blueprint §5). */
 .wf-bridge-list li {
   display: flex;
-  gap: 10px;
+  gap: var(--space-2);
   line-height: 1.55;
 }
 .wf-bridge-list li::before {
@@ -91,12 +92,12 @@
   font-family: var(--font-mono);
   flex-shrink: 0;
 }
-.wf-bridge-meta { margin: 0; font-size: 10.5px; letter-spacing: 0.02em; color: var(--text-3); }
+.wf-bridge-meta { margin: 0; font-size: var(--fs-caption); letter-spacing: 0.02em; color: var(--text-3); }
 .wf-bridge-note {
   margin: 0;
-  padding-top: 12px;
+  padding-top: var(--space-3);
   border-top: 1px solid var(--border);
-  font-size: 12.5px;
+  font-size: var(--fs-small);
   line-height: 1.55;
   color: var(--text-3);
   max-width: 640px;
@@ -114,15 +115,15 @@
 .wf-find-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
 }
 /* Inset wells against the bridge surface — nested depth without a new hue. */
 .wf-find-card {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
   align-content: start;
   justify-items: start;
-  padding: 13px 15px;
+  padding: var(--space-3) var(--space-4);
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -148,18 +149,18 @@
   border-color: var(--accent-border);
   background: var(--accent-dim);
 }
-.wf-find-title { font-size: 12.5px; font-weight: 600; letter-spacing: 0.01em; color: var(--text); }
-.wf-find-body { margin: 0; font-size: 12px; line-height: 1.55; color: var(--text-2); }
+.wf-find-title { font-size: var(--fs-small); font-weight: 600; letter-spacing: 0.01em; color: var(--text); }
+.wf-find-body { margin: 0; font-size: var(--fs-small); line-height: 1.55; color: var(--text-2); }
 
 /* --------------------------------------------------------------------------
    Sandbox teaser cards (stages 10–12) — the .panel skin with a badge + title
    head and a metrics strip inside.
    -------------------------------------------------------------------------- */
 
-.wf-teaser { gap: 12px; padding: 18px 20px; }
-.wf-teaser-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.wf-teaser-title { margin: 0; font-size: 13.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
-.wf-teaser-note { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--text-2); max-width: 640px; }
+.wf-teaser { gap: var(--space-3); padding: var(--space-4) var(--space-5); }
+.wf-teaser-head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.wf-teaser-title { margin: 0; font-size: var(--fs-body); font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
+.wf-teaser-note { margin: 0; font-size: var(--fs-small); line-height: 1.55; color: var(--text-2); max-width: 640px; }
 
 /* --------------------------------------------------------------------------
    Responsive (blueprint §10): cards tighten at ≤820px / ≤520px.
@@ -171,5 +172,5 @@
 
 @media (max-width: 520px) {
   .wf-bridge,
-  .wf-teaser { padding: 14px 16px; }
+  .wf-teaser { padding: var(--space-3) var(--space-4); }
 }

@@ -8,6 +8,7 @@
  * client-side.
  */
 import { formatNumber } from '../../format'
+import { MetricCard } from '../ui'
 
 /** One before → after metric cell ("1,460 → 1,455"), value over label. */
 function DeltaMetric({ label, before, after, warnWhenPositive = false }) {
@@ -17,25 +18,24 @@ function DeltaMetric({ label, before, after, warnWhenPositive = false }) {
     changed && Number.isFinite(delta)
       ? `${delta > 0 ? '+' : ''}${formatNumber(delta, 0)}`
       : null
-  const cls =
-    warnWhenPositive && Number(after) > 0
-      ? 'metric-value metric-value--warn'
-      : 'metric-value'
   return (
-    <div className="metric">
-      <div className={cls}>
-        {formatNumber(before, 0)} <span className="wfpp-delta-arrow">→</span>{' '}
-        {formatNumber(after, 0)}
-      </div>
-      <div className="metric-label">{label}</div>
-      <div className="metric-hint">
-        {signedDelta !== null
+    <MetricCard
+      label={label}
+      tone={warnWhenPositive && Number(after) > 0 ? 'warn' : undefined}
+      value={
+        <>
+          {formatNumber(before, 0)} <span className="wfpp-delta-arrow">→</span>{' '}
+          {formatNumber(after, 0)}
+        </>
+      }
+      context={
+        signedDelta !== null
           ? `${signedDelta} · changed by the pipeline`
           : changed
             ? 'changed by the pipeline'
-            : 'unchanged'}
-      </div>
-    </div>
+            : 'unchanged'
+      }
+    />
   )
 }
 

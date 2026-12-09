@@ -59,7 +59,7 @@ from pathlib import Path
 from typing import Any
 
 from ml.workflow import datasets
-from ml.workflow.datasets import UnknownDataset, sandbox_dir
+from ml.workflow.datasets import UnknownDataset, replace_with_retry, sandbox_dir
 from ml.workflow.prepare import (
     PrepareConfig,
     load_prepared_splits,
@@ -165,12 +165,17 @@ def job_dir_for(dataset_id: str, job_id: str) -> Path:
 
 
 def _write_status(job_dir: Path, payload: dict[str, Any]) -> None:
-    """Atomically rewrite ``status.json`` (tmp sibling + ``os.replace``)."""
+    """Atomically rewrite ``status.json`` (tmp sibling + ``os.replace``).
+
+    ``replace_with_retry`` absorbs the transient Windows file-lock race:
+    a concurrent reader (the API's status polling, antivirus, indexer)
+    holding the destination open fails the rename with WinError 5.
+    """
     job_dir.mkdir(parents=True, exist_ok=True)
     path = job_dir / _STATUS_NAME
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    replace_with_retry(tmp, path)
 
 
 def run_job(

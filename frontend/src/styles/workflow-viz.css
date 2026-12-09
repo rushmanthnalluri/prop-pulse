@@ -35,7 +35,7 @@
 
 .viz-section .chart-card-head {
   padding-bottom: 10px;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
   border-bottom: 1px solid var(--border);
 }
 .viz-section .chart-tag {
@@ -64,11 +64,11 @@
    variant of the shared alert that fits the card width. */
 .wfv-card-alert {
   max-width: none;
-  margin-top: 4px;
-  padding: 12px 14px;
-  font-size: 12.5px;
+  margin-top: var(--space-1);
+  padding: var(--space-3) 14px;
+  font-size: var(--fs-small);
 }
-.wfv-card-alert .alert-actions { margin-top: 8px; }
+.wfv-card-alert .alert-actions { margin-top: var(--space-2); }
 
 /* The current chart stays on screen, dimmed via the shared .dim-stale
    (styles.css), while its refreshed payload is in flight — never a skeleton
@@ -79,10 +79,10 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px 8px;
-  margin: 12px 0 0;
+  gap: var(--space-1) var(--space-2);
+  margin: var(--space-3) 0 0;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-caption);
   color: var(--text-3);
 }
 
@@ -93,12 +93,12 @@
 .wfv-head-controls {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 .wfv-axis-label {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--text-3);

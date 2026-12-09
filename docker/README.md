@@ -4,11 +4,29 @@ Three images/services: the FastAPI **backend** (`docker/backend.Dockerfile`),
 the Vite/React **frontend** (`docker/frontend.Dockerfile`, nginx-served), and an
 opt-in **MLflow** tracking server (compose profile `mlflow`).
 
-> **Builds verified 2026-08-07** (Docker Server 29.4.0, Compose v5.1.1):
-> both images build cleanly and the full stack passed a live smoke test —
-> every endpoint, the nginx-served frontend, CORS, the bind-mounted
-> prediction log, and an in-container drift check. Commands, image sizes,
-> and evidence: **`reports/DOCKER_SMOKE.md`**.
+> **Image status (2026-09-14, wave 13):** `docker/backend.Dockerfile` is now a
+> **two-stage build** — a builder stage installs the pinned serving subset
+> into `/opt/venv`, and the runtime stage copies only the venv + app +
+> artifacts (no pip layer, no build toolchain, no precompiled bytecode). All
+> base images are **pinned by digest** (both backend stages on the same
+> `python:3.12-slim` digest, plus the frontend's `node:24-alpine` /
+> `nginx:alpine`). The restructure is **statically validated only** — no
+> Docker daemon was available on the change machine, so no build, sizes, or
+> smoke were re-run; `docker compose config -q` passes on the base and merged
+> alt-ports files, and CI's `docker-build` job builds both images and
+> health-smokes the backend on every push. Real-build checklist to run once a
+> daemon is available: **`reports/DOCKER_SLIM.md` §8** (design, size estimate,
+> and digest evidence in the same report).
+>
+> **Builds verified 2026-08-07** (Docker Server 29.4.0, Compose v5.1.1 —
+> covers the pre-slim single-stage backend file): both images build cleanly
+> and the full stack passed a live smoke test — every endpoint, the
+> nginx-served frontend, CORS, the bind-mounted prediction log, and an
+> in-container drift check. Commands, image sizes, and evidence:
+> **`reports/DOCKER_SMOKE.md`**. The runtime contract that smoke proved
+> (non-root user, healthcheck, env keys, copied content set, CMD) is
+> preserved element-by-element in the two-stage file — `reports/DOCKER_SLIM.md`
+> §3.2.
 >
 > Two packaging fixes fell out of the first real build (both applied):
 > 1. The SHAP explainer builds its background from `data/processed/train.csv`

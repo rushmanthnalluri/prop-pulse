@@ -11,10 +11,11 @@
  * the same focus+popup without pointing, and the sortable directory table
  * below is the full non-map equivalent (the map's aria-label says so).
  *
- * Dark treatment: CARTO's dark_all basemap (OSM data, no API key, no new
- * dependency) replaces the light OSM Standard tiles so the map sits inside
- * the design system; popup/tooltip chrome is themed to the dark language in
- * styles.css / styles/market.css.
+ * Dark treatment: OSM Standard tiles (no API key — CARTO's dark_all now
+ * stamps an "API KEY REQUIRED" watermark on every tile) with a restrained
+ * invert/hue-rotate CSS filter on the tile pane in styles/market.css so the
+ * basemap sits inside the design system; marker/overlay panes are unaffected.
+ * Popup/tooltip chrome is themed in styles/market.css.
  *
  * Hardening contract: `points` arrives pre-validated by the parent (finite
  * lat/long only; skipped points are disclosed in the UI there, AUDIT §2.3).
@@ -149,9 +150,8 @@ export default function NeighborhoodMap({
       >
         <MapContainer center={AMES_CENTER} zoom={12} className="map-canvas" scrollWheelZoom>
           <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-            url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"
-            subdomains="abcd"
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
           <FlyToTarget target={flyTo} reduced={reduced} />
           <FocusPoint focus={focus} points={points} markerRefs={markerRefs} />

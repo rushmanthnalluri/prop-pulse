@@ -7,18 +7,18 @@
    confusion-matrix.css). Tokens from styles.css only.
    ========================================================================== */
 
-.wf-sim-note { margin: 0 0 12px; }
+.wf-sim-note { margin: 0 0 var(--space-3); }
 
 /* Keeps visually-hidden <caption>s clipped inside the scroll frame: they are
    absolutely positioned, so the scroll container must become their
    containing block or they escape the .table-scroll clip. */
 .wf-clip { position: relative; }
 
-.wf-best-chip { margin-left: 8px; }
-.wf-stale-chip { margin-left: 8px; cursor: help; }
+.wf-best-chip { margin-left: var(--space-2); }
+.wf-stale-chip { margin-left: var(--space-2); cursor: help; }
 .wf-stale-note { margin-top: 10px; }
-.wf-stale-note .badge { margin-right: 4px; }
-.wf-threshold-hint { margin-left: 8px; font-size: 11px; color: var(--text-3); }
+.wf-stale-note .badge { margin-right: var(--space-1); }
+.wf-threshold-hint { margin-left: var(--space-2); font-size: var(--fs-caption); color: var(--text-3); }
 
 /* Paired-bootstrap honesty banner (regression, §7). */
 .wf-bootstrap { margin-top: 14px; }
@@ -42,9 +42,9 @@
 /* Split/honesty caption: a footer rule closes each chart card ("val, 338
    rows — the sandbox test split stays sealed"). */
 .wf-chart-caption {
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--text-3);
-  margin: 12px 0 0;
+  margin: var(--space-3) 0 0;
   padding-top: 9px;
   border-top: 1px solid var(--border);
 }

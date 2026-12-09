@@ -14,10 +14,9 @@
 .wfm-blocking-list {
   margin: 10px 0 0;
   padding-left: 18px;
-  font-size: 12.5px;
+  font-size: var(--fs-small);
 }
-.wfm-blocking-list li { margin: 4px 0; }
-.wfm-blocking-list .mono { font-size: 12px; }
+.wfm-blocking-list li { margin: var(--space-1) 0; }
 
 /* Repair table (MissingTable's scroll frame, capped at 60vh with
    a sticky header): zebra/hover come from the shared .table-zebra idiom
@@ -27,7 +26,7 @@
 /* The policy-table name sits under the treatment badge. */
 .wfm-policy {
   display: block;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   color: var(--text-3);
   margin-top: 3px;
 }
@@ -36,10 +35,10 @@
    semantics, policy-based honesty) — the reference's closing-note rhythm. */
 .wfm-notes {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   margin-top: 14px;
   max-width: 720px;
 }
 
 /* CTA inside the no-missing-values empty state. */
-.wfm-empty-cta { margin-top: 16px; }
+.wfm-empty-cta { margin-top: var(--space-4); }

@@ -496,7 +496,7 @@ export default function WorkflowShell() {
           <StageProgress stages={stages} datasetId={datasetId} />
         </div>
         {body}
-        <StagePager currentSlug={stage.slug} datasetId={datasetId} />
+        <StagePager currentSlug={stage.slug} datasetId={datasetId} stages={stages} />
       </div>
     </WorkflowContext.Provider>
   )

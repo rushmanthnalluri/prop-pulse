@@ -11,7 +11,10 @@
  * Layout mirrors the reference `.predict-grid` (1.25fr/0.75fr, gap 36px,
  * collapses ≤820px — styles.css) with the estimate result panel stuck at top
  * 24px (the filled rail is too tall for an aside-level sticky to engage) and
- * `aria-live=polite`. Submit errors surface above the grid (reference
+ * `aria-live=polite`. The form column tail-sticks on desktop (2.0): the
+ * measured --form-stick-top pins its bottom edge to the viewport bottom once
+ * the form is taller than the viewport, so long result rails no longer leave
+ * a void under the form. Submit errors surface above the grid (reference
  * position) with a retry; field-level 422s map into the form itself.
  *
  * Submit pipeline (AUDIT §6.12 — all four behaviors kept): abort-supersede
@@ -26,6 +29,13 @@
  * persisted to localStorage (proppulse:last-valuation); on load, URL params
  * win, else a "Restore last valuation" chip offers the stored payload.
  * Client-only — no backend exists for saved work (CONTRACT §5.15).
+ *
+ * Rail actions (result on screen): "Copy share link" serializes the FULL
+ * current form state (live values mirrored up from PropertyForm) into the
+ * URL and copies it with toast feedback; "Print / save as PDF" calls
+ * window.print() — styles/print.css swaps the app for PrintReport, a
+ * print-only document whose honesty footnotes (simulated target, training
+ * window) always survive.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
@@ -53,7 +63,10 @@ import FactorBars from '../components/FactorBars'
 import MarketPosition from '../components/MarketPosition'
 import CompsTable from '../components/CompsTable'
 import ScenarioExplorer from '../components/ScenarioExplorer'
+import PrintReport from '../components/valuation/PrintReport'
+import { copyText, formValuesToShareParams, shareUrlFromParams } from '../components/valuation/shareLink'
 import '../styles/valuation.css'
+import '../styles/print.css'
 
 export default function ValuationPage() {
   const [state, setState] = useState({ result: null, loading: false, error: null })
@@ -66,9 +79,17 @@ export default function ValuationPage() {
   const [seed, setSeed] = useState(null)
   const [restoreDismissed, setRestoreDismissed] = useState(false)
   const [lastPayload, setLastPayload] = useLocalStorage(LAST_VALUATION_KEY, null)
+  // Comps response lifted from CompsTable for the print report (no 2nd POST).
+  const [compsData, setCompsData] = useState(null)
   const abortRef = useRef(null)
   const hadResultRef = useRef(false)
   const railRef = useRef(null)
+  const gridRef = useRef(null)
+  // Live form values, mirrored up from PropertyForm for the share link.
+  const formValuesRef = useRef(FORM_DEFAULTS)
+  const trackFormValues = useCallback((values) => {
+    formValuesRef.current = values
+  }, [])
   const toast = useToast()
   const reducedMotion = useReducedMotion()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -106,6 +127,33 @@ export default function ValuationPage() {
 
   // AUD-10: abort the in-flight /predict if the page unmounts mid-request.
   useEffect(() => () => abortRef.current?.abort(), [])
+
+  // Tail-stick offset for the form column (2.0: the filled rail runs ~3200px
+  // while the form ends near ~1100px, leaving a ~1000px void beneath it).
+  // Pure CSS can't pin an element by its own bottom edge (sticky insets
+  // resolve against the containing block), so the offset is measured here
+  // and set inline as --form-stick-top; valuation.css consumes it ≥821px.
+  // A form that fits the viewport gets a plain top-stick (24px); an over-
+  // tall form pins the moment its bottom edge reaches the viewport bottom,
+  // keeping the last fieldset + submit row in view while the rail scrolls.
+  useEffect(() => {
+    const form = gridRef.current?.querySelector('form.valuation-form')
+    if (!form || typeof ResizeObserver === 'undefined') return undefined
+    const EDGE = 24 // matches --space-5, the estimate panel's sticky top
+    const update = () => {
+      const top = Math.min(EDGE, window.innerHeight - form.offsetHeight - EDGE)
+      form.style.setProperty('--form-stick-top', `${Math.round(top)}px`)
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(form)
+    window.addEventListener('resize', update)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', update)
+      form.style.removeProperty('--form-stick-top')
+    }
+  }, [])
 
   const submit = (payload) => {
     abortRef.current?.abort() // supersede any in-flight run
@@ -147,6 +195,23 @@ export default function ValuationPage() {
 
   const loadExample = () => setSeed({ values: { ...FORM_DEFAULTS } })
 
+  // "Copy share link": serialize the FULL current form state (live values,
+  // not the last submitted payload) into the URL, then copy it — the toast
+  // confirms, or points at the address bar when the clipboard is unavailable.
+  const copyShareLink = async () => {
+    const params = formValuesToShareParams(formValuesRef.current)
+    setSearchParams(params, { replace: true })
+    const copied = await copyText(shareUrlFromParams(params))
+    if (copied) {
+      toast.success('Share link copied', 'The link encodes the full form state.')
+    } else {
+      toast.error(
+        "Couldn't copy automatically",
+        'The address bar holds the same link — copy it there.',
+      )
+    }
+  }
+
   const handleReset = () => {
     abortRef.current?.abort()
     setSeed({ values: { ...FORM_DEFAULTS } })
@@ -155,6 +220,7 @@ export default function ValuationPage() {
     setSubmittedPayload(null)
     setResultPayload(null)
     setResultAt(null)
+    setCompsData(null)
     setSearchParams(new URLSearchParams(), { replace: true })
   }
 
@@ -235,7 +301,7 @@ export default function ValuationPage() {
         </div>
       )}
 
-      <div className="predict-grid">
+      <div className="predict-grid valuation-grid" ref={gridRef}>
         <PropertyForm
           onSubmit={submit}
           onReset={handleReset}
@@ -244,6 +310,7 @@ export default function ValuationPage() {
           serverError={state.error}
           seed={seed}
           prefill={prefill}
+          onValuesChange={trackFormValues}
         />
 
         <aside className="predict-result valuation-rail" ref={railRef} aria-live="polite">
@@ -297,6 +364,23 @@ export default function ValuationPage() {
               className={`rail-stack${state.loading || state.error ? ' dim-stale' : ''}`}
               aria-busy={state.loading}
             >
+              <div className="rail-actions">
+                <BusyButton
+                  className="btn btn-secondary btn-sm"
+                  busyLabel="Copying…"
+                  onClick={copyShareLink}
+                >
+                  Copy share link
+                </BusyButton>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => window.print()}
+                  title="Open the browser print dialog — choose “Save as PDF” there"
+                >
+                  Print / save as PDF
+                </button>
+              </div>
               <ResultHero result={result} coverage={intervalCoverage} mae={testMae} r2={testR2} />
               <PinnedComparison result={result} payload={resultPayload} />
               <FactorBars factors={result.top_price_factors} />
@@ -308,7 +392,11 @@ export default function ValuationPage() {
                 marketPosition={result.market_position}
                 clusterId={result.micro_market?.cluster_id}
               />
-              <CompsTable payload={resultPayload} estimate={Number(result.estimated_price)} />
+              <CompsTable
+                payload={resultPayload}
+                estimate={Number(result.estimated_price)}
+                onData={setCompsData}
+              />
               {/* Keyed by payload so a new valuation drops all lever state. */}
               <ScenarioExplorer
                 key={JSON.stringify(resultPayload)}
@@ -322,6 +410,20 @@ export default function ValuationPage() {
           )}
         </aside>
       </div>
+
+      {/* Print/PDF export: screen-hidden; styles/print.css shows it for
+          @media print and drops the app chrome + interactive page instead. */}
+      {result && resultPayload && (
+        <PrintReport
+          result={result}
+          payload={resultPayload}
+          compsData={compsData}
+          coverage={intervalCoverage}
+          mae={testMae}
+          provenance={provenanceParts}
+          shareUrl={shareUrlFromParams(payloadToParams(resultPayload))}
+        />
+      )}
     </>
   )
 }

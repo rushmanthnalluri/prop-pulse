@@ -14,6 +14,23 @@
    Sorting + the best-row tint live in styles.css (.sort-header, .champion-row). */
 
 /* --------------------------------------------------------------------------
+   Candidate picker — the job/candidate selects
+   -------------------------------------------------------------------------- */
+
+/* WebKit-only quirk (same fix as stage 09's run select in
+   workflow-predict.css): a select's longest option label ("job_xxxxxxxx ·
+   Aug 23, 2026, …") contributes its min-content width to ancestor boxes even
+   when width:100% constrains the control, so at 390px the job select clipped
+   its own value short while the row refused to shrink. Clipping inside the
+   box stops the propagation; the box itself is unchanged in every engine,
+   and min-width:0 lets the grid track surrender the width. */
+#wf-eval-job,
+#wf-eval-candidate {
+  overflow: hidden;
+  min-width: 0;
+}
+
+/* --------------------------------------------------------------------------
    Evaluation workspace — the .eval-duo pair, closing note (split captions
    .wf-chart-caption → styles/wf-comparison.css)
    -------------------------------------------------------------------------- */
@@ -50,5 +67,5 @@
   .cm-grid.cm-grid--totals { grid-template-columns: 78px repeat(3, 1fr); }
   .cm-grid.cm-grid--totals .cm-cell { padding: 10px; }
   .cm-grid.cm-grid--totals .cm-cell strong { font-size: 18px; }
-  .cm-grid.cm-grid--totals .cm-total strong { font-size: 13px; }
+  .cm-grid.cm-grid--totals .cm-total strong { font-size: var(--fs-card); }
 }

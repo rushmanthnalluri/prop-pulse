@@ -19,6 +19,7 @@ import { getFeatures } from '../../api/workflow'
 import { useApi } from '../../api/useApi'
 import { formatNumber } from '../../format'
 import { EmptyState, ErrorState, PageSkeleton } from '../../components/StateView'
+import { MetricCard } from '../../components/ui'
 import TargetCards from '../../components/workflow/TargetCards'
 import FeatureTable from '../../components/workflow/FeatureTable'
 import { useWorkflow } from './WorkflowShell'
@@ -61,18 +62,9 @@ export default function FeaturesStage() {
         <>
           <section className="section pb-8">
             <div className="metrics grid-3">
-              <div className="metric">
-                <span className="metric-value">{formatNumber(raw.length, 0)}</span>
-                <span className="metric-label">Fields per record</span>
-              </div>
-              <div className="metric">
-                <span className="metric-value">{formatNumber(numericCount, 0)}</span>
-                <span className="metric-label">Numeric</span>
-              </div>
-              <div className="metric">
-                <span className="metric-value">{formatNumber(categoricalCount, 0)}</span>
-                <span className="metric-label">Categorical</span>
-              </div>
+              <MetricCard label="Fields per record" value={formatNumber(raw.length, 0)} />
+              <MetricCard label="Numeric" value={formatNumber(numericCount, 0)} />
+              <MetricCard label="Categorical" value={formatNumber(categoricalCount, 0)} />
             </div>
           </section>
 

@@ -1,0 +1,221 @@
+/* ==========================================================================
+   Print / PDF export (valuation report) — the @media print counterpart of
+   components/valuation/PrintReport.jsx, imported by pages/Valuation.jsx.
+   Screen: the report is display:none. Print: the app chrome and the
+   interactive page (form, rail, controls, toasts) drop out and the report
+   takes the sheet alone. Every hide rule is gated on `body:has(.print-report)`
+   so printing any other page — or /valuation before the first estimate —
+   keeps the browser's default rendering of the screen layout.
+
+   Print-design rule: no reliance on background washes (browsers strip them
+   by default) — hierarchy comes from hairlines, mono type, and whitespace;
+   badges become bordered text.
+
+   C2 (Frontend 2.0): the report RE-MAPS to a light scheme for paper. The
+   app's dark tokens print as near-white ink (#EFF0EB) on white paper — the
+   screen colors never cross into print; every value below comes from the
+   local --print-* ramp (near-black ink, AA greys, light hairlines, deepened
+   amber). Font sizes stay document px (the screen type scale doesn't apply
+   to paper); exact-match spacing uses the --space-* tokens.
+   ========================================================================== */
+
+@page {
+  margin: 14mm;
+}
+
+.print-report {
+  display: none;
+}
+
+@media print {
+  /* Chrome + interactive surfaces never print when the report exists.
+     (.shell-header/.shell-backdrop are the wave-A/B app shell's chrome —
+     the header's brand, page title and API pill would otherwise print in the
+     screen's near-white/success colors on white paper.) */
+  body:has(.print-report) .pipeline-sidebar,
+  body:has(.print-report) .shell-header,
+  body:has(.print-report) .shell-backdrop,
+  body:has(.print-report) .site-footer,
+  body:has(.print-report) .toast-region,
+  body:has(.print-report) .skip-link,
+  body:has(.print-report) .error-banner,
+  body:has(.print-report) .page-head,
+  body:has(.print-report) .restore-bar,
+  body:has(.print-report) .alert,
+  body:has(.print-report) .predict-grid {
+    display: none !important;
+  }
+
+  /* Hand the full sheet to the report (undoes the flex shell + column cap). */
+  body:has(.print-report) .app-shell {
+    display: block;
+    min-height: 0;
+  }
+  body:has(.print-report) .app-body {
+    display: block;
+  }
+  body:has(.print-report) .app-body main {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* White sheet even when the user prints background graphics — without it
+     the app's --bg backdrop would fill the page under the dark-on-white
+     remap (backgrounds stay stripped by default either way). */
+  body:has(.print-report) {
+    background: #fff;
+  }
+
+  .print-report {
+    /* The local print ramp (C2): dark ink on white paper. Scoped to the
+       report so no screen rule — and no other page's print output — can
+       inherit it. Contrast on white: text 17.4:1, text-2 7.9:1, text-3
+       5.1:1, accent 5.4:1 — every role AA or better. */
+    --print-text: #1b1e1b;
+    --print-text-2: #4c524b;
+    --print-text-3: #6a7068;
+    --print-border: #c9ccc6;
+    --print-border-strong: #9aa094;
+    --print-accent: #8a6413; /* deepened screen amber — --warn is ~2:1 on white */
+
+    display: block;
+    background: #fff;
+    color: var(--print-text);
+    font-size: 12px;
+    line-height: 1.55;
+  }
+  .print-head {
+    border-bottom: 2px solid var(--print-text);
+    padding-bottom: var(--space-2);
+    margin-bottom: var(--space-1);
+  }
+  .print-brand {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .print-meta {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--print-text-3);
+    margin-top: 3px;
+  }
+  .print-section {
+    margin-top: var(--space-4);
+    break-inside: avoid;
+  }
+  .print-title {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--print-text-3);
+    border-bottom: 1px solid var(--print-border);
+    padding-bottom: var(--space-1);
+    margin: 0 0 var(--space-2);
+  }
+  /* Bordered text, not a wash — backgrounds don't print by default. */
+  .print-badge {
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    color: var(--print-accent);
+    border: 1px solid var(--print-accent);
+    border-radius: var(--radius-sm);
+    padding: 1px 5px;
+    margin-left: 6px;
+    vertical-align: 1px;
+  }
+  .print-price {
+    font-family: var(--font-mono);
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    margin: 2px 0;
+  }
+  .print-range {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    margin: 2px 0 var(--space-1);
+  }
+  .print-line {
+    margin: var(--space-1) 0;
+  }
+  .print-note {
+    font-size: 10.5px;
+    color: var(--print-text-2);
+    margin: var(--space-1) 0 0;
+  }
+  /* Fact grid: appraiser-worksheet rows, three-up on a portrait sheet. */
+  .print-facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px 18px;
+    margin: 0 0 var(--space-1);
+  }
+  .print-fact dt {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--print-text-3);
+  }
+  .print-fact dd {
+    font-size: 11.5px;
+    margin: 1px 0 0;
+  }
+  .print-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    margin: var(--space-1) 0;
+  }
+  .print-table th {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--print-text-3);
+    text-align: left;
+    border-bottom: 1px solid var(--print-border-strong);
+    padding: 3px var(--space-2) 3px 0;
+  }
+  .print-table td {
+    border-bottom: 1px solid var(--print-border);
+    padding: var(--space-1) var(--space-2) var(--space-1) 0;
+  }
+  .print-table .num {
+    text-align: right;
+    font-family: var(--font-mono);
+  }
+  /* The honesty block closes the report — never suppressed, never < 10.5px. */
+  .print-footnotes {
+    margin-top: 20px;
+    padding-top: 10px;
+    border-top: 1px solid var(--print-border-strong);
+    break-inside: avoid;
+  }
+  .print-footnotes ul {
+    margin: 0;
+    padding-left: var(--space-4);
+    font-size: 10.5px;
+    color: var(--print-text-2);
+  }
+  .print-footnotes li + li {
+    margin-top: var(--space-1);
+  }
+  .print-source {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--print-text-3);
+    word-break: break-all;
+    margin: 10px 0 0;
+  }
+}

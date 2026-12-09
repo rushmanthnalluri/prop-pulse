@@ -10,7 +10,8 @@
    screen densify tiers still outrank them). The base .cm-grid/.cm-cell live
    in styles.css (global); the densify tiers stay in the page sheets — each
    page picked a different breakpoint for them.
-   Title is 11px: the global floor (the insights copy had drifted to 10px).
+   Title resolves --fs-caption (11px): the global floor (the insights copy
+   had drifted to 10px).
    ========================================================================== */
 
 .insights-cm {
@@ -19,11 +20,11 @@
 
 .insights-cm-title {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-caption);
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--text-3);
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .cm-grid.cm-grid--totals {

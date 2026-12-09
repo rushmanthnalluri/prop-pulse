@@ -1,0 +1,165 @@
+{
+  "version": 1,
+  "dataset_version": "ames-1.0",
+  "computed_from": "data/processed/train.csv (train split only)",
+  "stat_fields": [
+    "median_price",
+    "mean_price",
+    "median_price_per_sqft",
+    "monthly_sale_velocity"
+  ],
+  "n_train_rows": 210,
+  "n_months": 41,
+  "global_fallback": {
+    "median_price": 163495.0,
+    "mean_price": 181431.1,
+    "median_price_per_sqft": 119.87898209332681,
+    "monthly_sale_velocity": 5.121951219512195
+  },
+  "neighborhoods": {
+    "Blmngtn": {
+      "median_price": 167240.0,
+      "mean_price": 167240.0,
+      "median_price_per_sqft": 134.00641025641025,
+      "monthly_sale_velocity": 0.024390243902439025
+    },
+    "BrDale": {
+      "median_price": 94500.0,
+      "mean_price": 96666.66666666667,
+      "median_price_per_sqft": 95.74468085106383,
+      "monthly_sale_velocity": 0.07317073170731707
+    },
+    "BrkSide": {
+      "median_price": 122500.0,
+      "mean_price": 119446.875,
+      "median_price_per_sqft": 105.50065114016274,
+      "monthly_sale_velocity": 0.1951219512195122
+    },
+    "ClearCr": {
+      "median_price": 225000.0,
+      "mean_price": 223071.42857142858,
+      "median_price_per_sqft": 129.19776119402985,
+      "monthly_sale_velocity": 0.17073170731707318
+    },
+    "CollgCr": {
+      "median_price": 209250.0,
+      "mean_price": 203874.64285714287,
+      "median_price_per_sqft": 131.9729865734077,
+      "monthly_sale_velocity": 0.6829268292682927
+    },
+    "Crawfor": {
+      "median_price": 235000.0,
+      "mean_price": 239728.57142857142,
+      "median_price_per_sqft": 111.85344827586206,
+      "monthly_sale_velocity": 0.17073170731707318
+    },
+    "Edwards": {
+      "median_price": 130000.0,
+      "mean_price": 128857.69230769231,
+      "median_price_per_sqft": 89.55223880597015,
+      "monthly_sale_velocity": 0.3170731707317073
+    },
+    "Gilbert": {
+      "median_price": 185000.0,
+      "mean_price": 207785.7142857143,
+      "median_price_per_sqft": 120.40816326530613,
+      "monthly_sale_velocity": 0.17073170731707318
+    },
+    "IDOTRR": {
+      "median_price": 115000.0,
+      "mean_price": 113544.44444444444,
+      "median_price_per_sqft": 93.23432343234323,
+      "monthly_sale_velocity": 0.21951219512195122
+    },
+    "MeadowV": {
+      "median_price": 129900.0,
+      "mean_price": 129900.0,
+      "median_price_per_sqft": 122.54716981132076,
+      "monthly_sale_velocity": 0.024390243902439025
+    },
+    "Mitchel": {
+      "median_price": 148000.0,
+      "mean_price": 148750.0,
+      "median_price_per_sqft": 138.08145539924402,
+      "monthly_sale_velocity": 0.14634146341463414
+    },
+    "NAmes": {
+      "median_price": 143000.0,
+      "mean_price": 151079.03225806452,
+      "median_price_per_sqft": 114.98516320474778,
+      "monthly_sale_velocity": 0.7560975609756098
+    },
+    "NPkVill": {
+      "median_price": 128000.0,
+      "mean_price": 128000.0,
+      "median_price_per_sqft": 133.61169102296452,
+      "monthly_sale_velocity": 0.024390243902439025
+    },
+    "NWAmes": {
+      "median_price": 180450.0,
+      "mean_price": 193987.5,
+      "median_price_per_sqft": 108.98401780047354,
+      "monthly_sale_velocity": 0.1951219512195122
+    },
+    "NoRidge": {
+      "median_price": 260000.0,
+      "mean_price": 266666.6666666667,
+      "median_price_per_sqft": 113.73976342129208,
+      "monthly_sale_velocity": 0.07317073170731707
+    },
+    "NridgHt": {
+      "median_price": 318000.0,
+      "mean_price": 315578.76923076925,
+      "median_price_per_sqft": 154.61019490254873,
+      "monthly_sale_velocity": 0.3170731707317073
+    },
+    "OldTown": {
+      "median_price": 110500.0,
+      "mean_price": 132619.04761904763,
+      "median_price_per_sqft": 95.51098376313276,
+      "monthly_sale_velocity": 0.5121951219512195
+    },
+    "SWISU": {
+      "median_price": 157700.0,
+      "mean_price": 157700.0,
+      "median_price_per_sqft": 80.54224516359554,
+      "monthly_sale_velocity": 0.04878048780487805
+    },
+    "Sawyer": {
+      "median_price": 143950.0,
+      "mean_price": 141225.0,
+      "median_price_per_sqft": 113.10543780886425,
+      "monthly_sale_velocity": 0.24390243902439024
+    },
+    "SawyerW": {
+      "median_price": 158500.0,
+      "mean_price": 173360.0,
+      "median_price_per_sqft": 129.4562598461681,
+      "monthly_sale_velocity": 0.24390243902439024
+    },
+    "Somerst": {
+      "median_price": 242000.0,
+      "mean_price": 231564.33333333334,
+      "median_price_per_sqft": 134.47205776173286,
+      "monthly_sale_velocity": 0.2926829268292683
+    },
+    "StoneBr": {
+      "median_price": 286000.0,
+      "mean_price": 321260.0,
+      "median_price_per_sqft": 148.99151103565364,
+      "monthly_sale_velocity": 0.07317073170731707
+    },
+    "Timber": {
+      "median_price": 184000.0,
+      "mean_price": 194000.0,
+      "median_price_per_sqft": 128.0120481927711,
+      "monthly_sale_velocity": 0.07317073170731707
+    },
+    "Veenker": {
+      "median_price": 181500.0,
+      "mean_price": 243000.0,
+      "median_price_per_sqft": 143.81933438985737,
+      "monthly_sale_velocity": 0.07317073170731707
+    }
+  }
+}
