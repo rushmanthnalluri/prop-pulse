@@ -289,6 +289,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # responses pass back out through CORS like any other response.
     app.add_middleware(RateLimitMiddleware, requests_per_minute=settings.rate_limit_rpm)
     app.add_middleware(ApiKeyAuthMiddleware, api_key=settings.api_key)
+    app.add_middleware(MetricsMiddleware)
+    app.add_middleware(BodySizeLimitMiddleware)
+    # Wrap early rejections in security headers and keep CORS outermost.
+    app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
