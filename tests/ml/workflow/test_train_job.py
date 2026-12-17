@@ -109,3 +109,20 @@ def test_replace_with_retry_unlocked_is_single_attempt(
     assert json.loads(dst.read_text(encoding="utf-8")) == {}
     assert not src.exists()
     assert sleeps == []
+
+
+def test_importing_queued_job_defers_trainers():
+    """An idle worker must be able to start before it loads the model stack."""
+    import subprocess
+    import sys
+
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys; import ml.workflow.train_job; "
+            "assert 'ml.workflow.train' not in sys.modules",
+        ],
+        check=True,
+        timeout=30,
+    )
